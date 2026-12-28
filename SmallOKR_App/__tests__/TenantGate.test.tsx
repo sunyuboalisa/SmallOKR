@@ -48,3 +48,25 @@ test('an unauthorized workspace request reports why the login page returns', asy
   expect(tree.root.findAllByType(Data)).toHaveLength(0);
   await act(async () => tree.unmount());
 });
+
+test('test can select an authorized space when capability discovery fails', async () => {
+  get.mockRejectedValueOnce({response: {status: 503}})
+    .mockResolvedValueOnce({data: {code: 200, data: [
+      {id: 'one', name: 'SmallOKR', role: 'MEMBER', enabled: true},
+    ]}});
+  let tree!: Renderer.ReactTestRenderer;
+  await act(async () => {tree = Renderer.create(fixture({...user, username: 'test'}));});
+  expect(get).toHaveBeenLastCalledWith('/api/v1/user/tenants');
+  expect(JSON.stringify(tree.toJSON())).toContain('SmallOKR');
+  expect(tree.root.findAllByType(Data)).toHaveLength(0);
+  await act(async () => tree.unmount());
+});
+
+test.each([403, 404, 500])('membership failure %i cannot open business screens', async status => {
+  get.mockResolvedValueOnce({data: {enabled: true}}).mockRejectedValueOnce({response: {status}});
+  let tree!: Renderer.ReactTestRenderer;
+  await act(async () => {tree = Renderer.create(fixture());});
+  expect(tree.root.findAllByType(Data)).toHaveLength(0);
+  expect(dispatch).not.toHaveBeenCalled();
+  await act(async () => tree.unmount());
+});

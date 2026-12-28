@@ -31,8 +31,40 @@ jobs:
           path: SmallOKR_App/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
+  mac-web:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: SmallOKR_App
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
+      - run: npm run build:desktop -- --bundles app
+        env:
+          API_BASE_URL: https://alisa.vip.cpolar.cn/alisa-gateway
+          USER_API_BASE_URL: https://alisa.vip.cpolar.cn/alisa-gateway
+      - run: |
+          set -eu
+          test "$(uname -m)" = arm64
+          app=src-tauri/target/release/bundle/macos/SmallOKR.app
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "SmallOKR-${GITHUB_REF_NAME#v}-macOS-arm64.zip"
+          (cd dist && zip -qr "../SmallOKR-${GITHUB_REF_NAME#v}-Web.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-Web
+          path: SmallOKR_App/SmallOKR-*.zip
+          if-no-files-found: error
+
   publish:
-    needs: windows
+    needs: [windows, mac-web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -40,7 +72,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Windows
-      - name: Publish Windows installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mac-Web
+      - name: Publish desktop and web clients
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -48,8 +83,9 @@ jobs:
           set -eu
           file="SmallOKR-${GITHUB_REF_NAME#v}-Windows-x64.exe"
           mv ./*.exe "$file"
+          sha256sum "$file" ./*.zip > SHA256SUMS.txt
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$file"
+            gh release upload "$GITHUB_REF_NAME" "$file" ./*.zip SHA256SUMS.txt
           else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "SmallOKR $GITHUB_REF_NAME" --generate-notes "$file"
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "SmallOKR $GITHUB_REF_NAME" --generate-notes "$file" ./*.zip SHA256SUMS.txt
           fi
