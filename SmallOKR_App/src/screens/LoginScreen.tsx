@@ -39,7 +39,17 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
   const [error, setError] = useState(userContext.sessionError || '');
   const [errorNamespace, setErrorNamespace] = useState('');
 
+  const [totpCode, setTotpCode] = useState('');
+  const [twoStep, setTwoStep] = useState(false);
+  const [busy, setBusy] = useState(false);
+
   const handleLogin = async () => {
+    if (busy) return;
+    if (twoStep && !/^[0-9]{6}$/.test(totpCode)) {
+      setError('请输入身份验证器中的 6 位动态验证码');
+      return;
+    }
+    setBusy(true);
     setError('');
     try {
       // 1. 健康检查
@@ -54,11 +64,16 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
 
       // 2. 登录
       const res = await userService.login({
-        username: username,
-        password: password,
+        username,
+        password,
+        ...(twoStep ? { totpCode } : {}),
       });
-      if (String(res.data.code) === '200' && typeof res.data.data === 'string' && res.data.data.trim()) {
-        const token = res.data.data;
+      if (String(res.data?.code) !== '200' || typeof res.data.data !== 'string') {
+        setError('登录服务返回异常，请稍后重试');
+        return;
+      }
+      const token = res.data.data.trim();
+      if (token) {
         // 3. 更新 Context
         dispatch({
           type: 'Login',
@@ -71,10 +86,16 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
           },
         });
       } else {
-        setError('用户名或密码错误');
+        setTotpCode('');
+        setTwoStep(true);
+        setError(twoStep
+          ? '登录失败，请检查用户名、密码并输入新的动态验证码'
+          : '请检查用户名和密码。已开启两步验证的账号还需填写动态验证码，其他账号可切回密码登录。');
       }
     } catch {
       setError('登录失败，请稍后重试');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -111,7 +132,7 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
         placeholder="用户名"
         placeholderTextColor={theme.colors.placeholder}
         keyboardAppearance={keyboardAppearance}
-        onChangeText={setUsernameInput}
+        onChangeText={text => { setUsernameInput(text); setTotpCode(''); setError(''); }}
         value={username}
       />
       <View style={styles.passwordActions}>
@@ -133,7 +154,7 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
           placeholder="密码"
           placeholderTextColor={theme.colors.placeholder}
           keyboardAppearance={keyboardAppearance}
-          onChangeText={text => setPassword(text)}
+          onChangeText={text => { setPassword(text); setTotpCode(''); setError(''); }}
           value={password}
           secureTextEntry={!visible}
         />
@@ -155,6 +176,37 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
           </Text>
         </Pressable>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        style={{ paddingVertical: 12 }}
+        onPress={() => {
+          setTwoStep(!twoStep);
+          setTotpCode('');
+          setError('');
+        }}
+      >
+        <Text style={{ color: theme.colors.primary }}>
+          {twoStep ? '仅使用密码登录' : '使用两步验证'}
+        </Text>
+      </Pressable>
+      {twoStep && (
+        <TextInput
+          accessibilityLabel="动态验证码"
+          placeholder="身份验证器中的 6 位动态验证码"
+          placeholderTextColor={theme.colors.placeholder}
+          style={inputStyle}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          editable={!busy}
+          value={totpCode}
+          onChangeText={text => {
+            setTotpCode(text.replace(/[^0-9]/g, '').slice(0, 6));
+            setError('');
+          }}
+          onSubmitEditing={handleLogin}
+        />
+      )}
       {error ? (
         <Text style={[styles.error, { color: theme.colors.error }]}>
           {error}
@@ -186,10 +238,11 @@ export const LoginScreen = ({ navigation }: MyStackScreenProps<'Login'>) => {
       ) : null}
       <TouchableOpacity
         accessibilityRole="button"
+        disabled={busy}
         onPress={handleLogin}
         style={styles.login}
       >
-        <Text style={styles.loginText}>登录</Text>
+        <Text style={styles.loginText}>{busy ? '登录中…' : twoStep ? '验证并登录' : '登录'}</Text>
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"

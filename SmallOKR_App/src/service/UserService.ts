@@ -35,7 +35,7 @@ const useUserService = () => {
       };
     };
 
-    const login = (param: { username: string; password: string }) =>
+    const login = (param: { username: string; password: string; totpCode?: string }) =>
       sendRequest('post', '/api/v1/user/signin', param);
 
     const logout = async () => {
