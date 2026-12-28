@@ -1,0 +1,17 @@
+@font-face {
+  font-family: Ionicons;
+  src: url('react-native-vector-icons/Fonts/Ionicons.ttf');
+}
+@font-face {
+  font-family: AntDesign;
+  src: url('react-native-vector-icons/Fonts/AntDesign.ttf');
+}
+body {
+  background: #edf1f6;
+}
+#root {
+  margin: auto;
+}
+#root > div {
+  flex: 1;
+}

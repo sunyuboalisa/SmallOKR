@@ -32,8 +32,8 @@ const useTargetService = () => {
     };
 
     // 获取结果列表
-    const getResults = (param?: any) => {
-      return get('/target-service/api/v1/result/getAll', param);
+    const getResults = (param?: any, config?: AxiosRequestConfig) => {
+      return get('/target-service/api/v1/result/getAll', param, config);
     };
 
     // 保存结果

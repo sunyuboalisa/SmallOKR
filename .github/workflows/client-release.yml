@@ -1,0 +1,55 @@
+name: SmallOKR client release
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: SmallOKR_App
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-version.mjs "$env:GITHUB_REF_NAME"
+      - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
+      - run: npm run build:desktop -- --bundles nsis
+        env:
+          API_BASE_URL: https://alisa.vip.cpolar.cn/alisa-gateway
+          USER_API_BASE_URL: https://alisa.vip.cpolar.cn/alisa-gateway
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: SmallOKR_App/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows
+      - name: Publish Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          file="SmallOKR-${GITHUB_REF_NAME#v}-Windows-x64.exe"
+          mv ./*.exe "$file"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$file"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "SmallOKR $GITHUB_REF_NAME" --generate-notes "$file"
+          fi

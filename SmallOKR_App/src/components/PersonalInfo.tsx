@@ -1,151 +1,143 @@
-import React, { useContext } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useContext, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Ionicons';
 import { UserContext } from '../state/UserContext';
 import { MyStackScreenProps } from '../common/NativeScreenTypes';
-import { ThemeContext } from '../state/ThemeContext';
+import { useTheme } from '../state/ThemeContext';
+import { ProfileContext } from '../state/ProfileContext';
+import { AccountPage, accountStyles } from './AccountPage';
+import { CurrentSpace, SwitchSpace } from './TenantGate';
+
+function masked(email: string) {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return '••••';
+  return (at > 1 ? email[0] : '') + '•••' + email.slice(at);
+}
 
 const PersonalInfo = ({ navigation }: MyStackScreenProps<'PersonalInfo'>) => {
-  const userContext = useContext(UserContext);
-  const themeContext = useContext(ThemeContext);
-  const userInfo = {
-    name: userContext?.userInfo?.username,
-    email: '',
-  };
-
-  const handleChangePassword = () => {
-    // 导航到更改密码页面
-    navigation.navigate('ChangePassword');
-  };
-
+  const { userInfo } = useContext(UserContext);
+  const space = useContext(CurrentSpace);
+  const switchSpace = useContext(SwitchSpace);
+  const {
+    theme: { colors, dark },
+  } = useTheme();
+  const { profile, failed, retry } = useContext(ProfileContext);
+  const focused = useIsFocused();
+  const [revealed, reveal] = useState(false);
+  useEffect(() => {
+    reveal(false);
+  }, [focused, profile]);
+  const email = profile?.email;
+  const ink = { color: colors.text };
+  const muted = { color: colors.placeholder };
+  const card = { backgroundColor: colors.card };
+  const accent = { color: colors.primary };
+  const visible = focused && revealed;
   return (
-    <View
-      style={{
-        ...styles.container,
-        backgroundColor: themeContext?.theme.colors.background,
-      }}
-    >
-      <View
-        style={{
-          ...styles.infoContainer,
-          backgroundColor: themeContext?.theme.colors.card,
-        }}
-      >
-        <View
-          style={{
-            ...styles.infoItem,
-            backgroundColor: themeContext?.theme.colors.card,
-          }}
-        >
-          <Text
-            style={{
-              ...styles.infoLabel,
-              color: themeContext?.theme.colors.text,
-            }}
-          >
-            姓名
-          </Text>
-          <Text
-            style={{
-              ...styles.infoValue,
-              color: themeContext?.theme.colors.text,
-            }}
-          >
-            {userInfo.name}
-          </Text>
+    <AccountPage>
+      <Text style={[styles.title, muted]}>账号资料</Text>
+      <View style={[styles.panel, card]}>
+        <View style={styles.row}>
+          <Icon name="mail-outline" size={21} color={colors.primary} />
+          <View style={styles.details}>
+            <Text style={[styles.label, muted]}>邮箱</Text>
+            <Text selectable={visible} style={[styles.value, ink]}>
+              {failed
+                ? '加载失败'
+                : !profile
+                ? '正在读取…'
+                : !email
+                ? '未绑定邮箱'
+                : visible
+                ? email
+                : masked(email)}
+            </Text>
+          </View>
+          {failed ? (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.action}
+              onPress={retry}
+            >
+              <Text style={accent}>重试</Text>
+            </Pressable>
+          ) : email ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={visible ? '隐藏邮箱' : '显示邮箱'}
+              style={styles.action}
+              onPress={() => reveal(!visible)}
+            >
+              <Icon
+                name={visible ? 'eye-off-outline' : 'eye-outline'}
+                size={21}
+                color={colors.placeholder}
+              />
+            </Pressable>
+          ) : null}
         </View>
-
-        <View
-          style={{
-            ...styles.separator,
-            backgroundColor: themeContext?.theme.colors.background,
-          }}
-        />
-
-        <View style={styles.infoItem}>
-          <Text
-            style={{
-              ...styles.infoLabel,
-              color: themeContext?.theme.colors.text,
-            }}
-          >
-            邮箱
-          </Text>
-          <Text
-            style={{
-              ...styles.infoValue,
-              color: themeContext?.theme.colors.text,
-            }}
-          >
-            {userInfo.email}
-          </Text>
-        </View>
+        {!!(space || userInfo.tenantName || switchSpace) && (
+          <>
+            <View
+              style={[
+                styles.line,
+                { backgroundColor: dark ? '#39435a' : '#dce2f0' },
+              ]}
+            />
+            <View style={styles.row}>
+              <Icon name="business-outline" size={21} color={colors.primary} />
+              <View style={styles.details}>
+                <Text style={[styles.label, muted]}>当前工作空间</Text>
+                <Text style={[styles.value, ink]}>
+                  {space?.name || userInfo.tenantName || '当前空间'}
+                </Text>
+              </View>
+              {switchSpace && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="切换工作空间"
+                  onPress={switchSpace}
+                  style={styles.action}
+                >
+                  <Text style={[styles.link, accent]}>切换</Text>
+                </Pressable>
+              )}
+            </View>
+          </>
+        )}
       </View>
-
-      {/* 更改密码选项 */}
-      <TouchableOpacity
-        style={{
-          ...styles.optionItem,
-          backgroundColor: themeContext?.theme.colors.card,
-        }}
-        onPress={handleChangePassword}
+      <Text style={[styles.title, muted]}>账号安全</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => navigation.navigate('ChangePassword')}
+        style={({ pressed }) => [
+          styles.panel,
+          styles.row,
+          card,
+          pressed && styles.pressed,
+        ]}
       >
-        <Text
-          style={{
-            ...styles.optionText,
-            color: themeContext?.theme.colors.text,
-          }}
-        >
-          更改密码
-        </Text>
-      </TouchableOpacity>
-    </View>
+        <Icon name="lock-closed-outline" size={21} color={colors.primary} />
+        <Text style={[styles.value, styles.details, ink]}>修改密码</Text>
+        <Icon name="chevron-forward" size={18} color={colors.placeholder} />
+      </Pressable>
+    </AccountPage>
   );
 };
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#f5f5f5',
+  ...accountStyles,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 62,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#333',
-  },
-  infoContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    marginBottom: 20,
-  },
-  infoItem: {
-    padding: 16,
-  },
-  infoLabel: {
-    fontSize: 16,
-    color: '#666',
-    marginBottom: 4,
-  },
-  infoValue: {
-    fontSize: 16,
-    color: '#333',
-  },
-  separator: {
-    height: 1,
-    backgroundColor: '#eee',
-    marginHorizontal: 16,
-  },
-  optionItem: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 10,
-  },
-  optionText: {
-    fontSize: 16,
-    color: '#9175be',
-    fontWeight: '500',
-  },
+  details: { flex: 1, minWidth: 0, gap: 5 },
+  value: { fontSize: 16, lineHeight: 22, fontWeight: '500' },
+  link: { fontWeight: '600', fontSize: 14 },
+  line: { height: StyleSheet.hairlineWidth, marginLeft: 53, marginRight: 18 },
 });
-
 export default PersonalInfo;

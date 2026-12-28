@@ -19,7 +19,7 @@ export type MyStackParamList = {
   Target: { reload: boolean };
   Todo: undefined;
   Me: undefined;
-  EditTodo: { todo: ITodo };
+  EditTodo: { todo: ITodo; isNew?: boolean };
   RepeatPage: { todoId: string };
   EditTarget: EditTargetRouteParams;
   MainApp: undefined;

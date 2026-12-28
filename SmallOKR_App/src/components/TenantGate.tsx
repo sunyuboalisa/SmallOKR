@@ -5,7 +5,34 @@ import {UserContext, UserDispatchContext} from '../state/UserContext';
 import {ThemeContext} from '../state/ThemeContext';
 import {userServiceUrl} from '../common/ApiConfig';
 
+
+
+export const SwitchSpace = React.createContext<(() => void) | null>(null);
+
+export function ProfileSpaceButton() {
+  const switchSpace = useContext(SwitchSpace);
+  const {userInfo} = useContext(UserContext);
+  const colors = useContext(ThemeContext)?.theme.colors;
+  if (!switchSpace) return null;
+  const name = userInfo.tenantName || '当前空间';
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`切换空间，当前为${name}`}
+      onPress={switchSpace}
+      style={{minHeight: 44, maxWidth: '100%', justifyContent: 'center'}}
+    >
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 8,
+        backgroundColor: colors?.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7}}>
+        <Text numberOfLines={1} style={{flexShrink: 1, fontSize: 13, color: colors?.placeholder}}>{name}</Text>
+        <Text style={{color: colors?.placeholder}}>⌄</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 type Tenant = {id: string; name: string; enabled: boolean; role: string};
+export const CurrentSpace = React.createContext<Tenant | undefined>(undefined);
 export default function TenantGate({children}: {children: React.ReactNode}) {
   const {userInfo} = useContext(UserContext);
   const dispatch = useContext(UserDispatchContext);
@@ -33,11 +60,14 @@ export default function TenantGate({children}: {children: React.ReactNode}) {
       } catch (failure) {
         // Older single-tenant servers do not expose this endpoint.
         if (axios.isAxiosError(failure) && failure.response?.status === 404) {if (alive) setReady(true);}
+        else if (alive && axios.isAxiosError(failure) && failure.response?.status === 401) {
+          dispatch({type: 'Logout', reason: '工作空间未通过身份验证，请重新登录。'});
+        }
         else if (alive) setError('无法获取租户，请重试或重新登录');
       } finally {if (alive) setLoading(false);}
     })();
     return () => {alive = false;};
-  }, [userInfo.namespaceUrl, userInfo.token, userInfo.tenantId, attempt]);
+  }, [userInfo.namespaceUrl, userInfo.token, userInfo.tenantId, attempt, dispatch]);
   const choose = async (tenant: Tenant) => {
     setLoading(true);setError('');
     try {
@@ -54,10 +84,15 @@ export default function TenantGate({children}: {children: React.ReactNode}) {
     } catch {setError('创建租户失败，请稍后重试');setLoading(false);}
   };
   if (loading) return <View style={styles.center}><ActivityIndicator/><Text>正在加载空间…</Text></View>;
-  if (ready) return <View style={{flex: 1}}>
-    {userInfo.tenantId ? <TouchableOpacity accessibilityRole="button" style={{padding: 10, alignItems: 'center'}} onPress={() => setReady(false)}><Text style={{color: theme?.colors.primary}}>{userInfo.tenantName || '当前空间'} · 切换空间</Text></TouchableOpacity> : null}
-    {children}
-  </View>;
+  if (ready) {
+    return (
+      <SwitchSpace.Provider value={userInfo.tenantId ? () => setReady(false) : null}>
+        <CurrentSpace.Provider value={tenants.find(t => t.id === userInfo.tenantId)}>
+          <View style={{flex: 1}}>{children}</View>
+        </CurrentSpace.Provider>
+      </SwitchSpace.Provider>
+    );
+  }
   return <ScrollView contentContainerStyle={[styles.container, {backgroundColor: theme?.colors.background}]}>
     <Text style={[styles.title, {color: theme?.colors.text}]}>选择工作空间</Text>
     <Text style={{color: theme?.colors.text}}>不同空间的目标和待办相互独立。</Text>
@@ -68,4 +103,4 @@ export default function TenantGate({children}: {children: React.ReactNode}) {
     <TouchableOpacity accessibilityRole="button" style={styles.card} onPress={() => dispatch({type: 'Logout'})}><Text style={{color: theme?.colors.primary}}>退出登录</Text></TouchableOpacity>
   </ScrollView>;
 }
-const styles = StyleSheet.create({container: {flexGrow: 1, padding: 24, gap: 14}, center: {flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12}, title: {fontSize: 23, fontWeight: '600'}, card: {borderWidth: StyleSheet.hairlineWidth, borderColor: '#888', borderRadius: 10, padding: 16}, error: {color: '#b42318'}});
+const styles = StyleSheet.create({container: {width:"100%",maxWidth:640,alignSelf:"center",flexGrow: 1, padding: 24, gap: 14}, center: {flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12}, title: {fontSize: 23, fontWeight: '600'}, card: {borderWidth: StyleSheet.hairlineWidth, borderColor: '#888', borderRadius: 10, padding: 16}, error: {color: '#b42318'}});

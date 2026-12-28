@@ -1,3 +1,4 @@
+import {SafeAreaView} from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AppTabNav } from './AppTabNav';
 import LoginScreen from '../screens/LoginScreen';
@@ -8,7 +9,11 @@ import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import TenantGate from '../components/TenantGate';
 const TenantApp = () => {
   const {userInfo} = useContext(UserContext);
-  return <TenantGate><AppTabNav key={userInfo.tenantId || 'legacy'}/></TenantGate>;
+  return (
+    <SafeAreaView edges={['top','left','right']} style={{flex:1}}>
+      <TenantGate><AppTabNav key={userInfo.tenantId || 'legacy'}/></TenantGate>
+    </SafeAreaView>
+  );
 };
 
 // 这里是程序主组件入口

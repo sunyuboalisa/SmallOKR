@@ -58,24 +58,39 @@ const Card = ({
           ellipsizeMode="tail"
           style={{
             ...styles.titleFont,
-            height: 24 * fontScale,
             color: themeContext?.theme.colors.text,
           }}
         >
           {title}
         </Text>
-        <Text
-          numberOfLines={2}
-          ellipsizeMode="tail"
-          style={{
-            ...styles.descriptionFont,
-            height: 40 * fontScale,
-            color: themeContext?.theme.colors.text,
-          }}
-        >
-          {description}
-        </Text>
+        {!!description?.trim() && (
+          <Text
+            numberOfLines={2}
+            ellipsizeMode="tail"
+            style={[
+              styles.descriptionFont,
+              { color: themeContext?.theme.colors.text },
+            ]}
+          >
+            {description}
+          </Text>
+        )}
       </View>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={title + '的更多操作'}
+        onPress={handleLongPress}
+        style={{
+          width: 40,
+          height: 44,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 18, color: themeContext?.theme.colors.text }}>
+          •••
+        </Text>
+      </TouchableOpacity>
     </TouchableOpacity>
   );
 };
@@ -87,18 +102,18 @@ const styles = StyleSheet.create({
     marginBottom: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 16,
     padding: 10,
     margin: 10,
     elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
   },
   circle: {
-    width: 56,
-    height: 56,
+    width: 44,
+    height: 44,
     flexShrink: 0,
     borderRadius: 1000,
     borderWidth: 1,
@@ -109,10 +124,10 @@ const styles = StyleSheet.create({
   titleFont: {
     fontSize: 18,
     lineHeight: 24,
-    marginBottom: 5,
     color: '#ffffff',
   },
   descriptionFont: {
+    marginTop: 5,
     fontSize: 14,
     lineHeight: 20,
     color: '#ffffff',

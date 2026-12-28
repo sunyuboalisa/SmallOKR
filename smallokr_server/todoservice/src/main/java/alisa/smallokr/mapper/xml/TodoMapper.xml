@@ -38,19 +38,14 @@
     <insert id="saveTodo" parameterType="alisa.smallokr.entity.Todo">
         <include refid="scope"/>
         insert into tb_todo(todo_id,todo_name,todo_description,todo_begin_date,todo_end_date,user_id,todo_status_id<if test="_tenant != null and _tenant != ''">,tenant_id</if>) values (#{id},#{name},#{description},#{beginDate},#{endDate},#{userId},#{status}<if test="_tenant != null and _tenant != ''">,#{_tenant}</if>)
-        ON DUPLICATE KEY UPDATE
-        <choose><when test="_tenant != null and _tenant != ''">
-        todo_name=CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(todo_name) ELSE todo_name END,
-        todo_description=CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(todo_description) ELSE todo_description END,
-        todo_begin_date=CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(todo_begin_date) ELSE todo_begin_date END,
-        todo_end_date=CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(todo_end_date) ELSE todo_end_date END,
-        todo_status_id=CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(todo_status_id) ELSE todo_status_id END
-        </when><otherwise>todo_name=VALUES(todo_name),
-        todo_description=VALUES(todo_description),
-        todo_begin_date=VALUES(todo_begin_date),
-        todo_end_date=VALUES(todo_end_date),
-        todo_status_id=VALUES(todo_status_id)</otherwise></choose>
     </insert>
+    <update id="updateTodo" parameterType="alisa.smallokr.entity.Todo">
+        <include refid="scope"/>
+        UPDATE tb_todo AS todo SET todo_name=#{name}, todo_description=#{description},
+            todo_begin_date=#{beginDate}, todo_end_date=#{endDate}, todo_status_id=#{status}
+        WHERE todo.todo_id=#{id} <include refid="tenant"/>
+        <if test="!@com.alisa.model.UserContext@get().isApplication()">AND todo.user_id=#{userId}</if>
+    </update>
     <delete id="deleteTodo">
         <include refid="scope"/>delete FROM tb_todo as todo where todo_id=#{id} <include refid="tenant"/>
     </delete>

@@ -1,8 +1,9 @@
 {
   "name": "mall-okr",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
+    "check:version": "node scripts/check-version.mjs",
     "android": "react-native run-android",
     "ios": "npx react-native run-ios",
     "lint": "eslint .",
@@ -14,7 +15,11 @@
     "clean:android": "cd android && ./gradlew clean && cd ../",
     "clean:ios": "cd ios && xcodebuild clean && cd ../",
     "publish:android": "cd android && ./gradlew assembleRelease && cd ../",
-    "test": "jest"
+    "test": "jest",
+    "web": "vite",
+    "build:web": "vite build",
+    "desktop": "tauri dev",
+    "build:desktop": "tauri build"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",
@@ -27,6 +32,7 @@
     "axios": "^1.13.1",
     "dayjs": "^1.11.19",
     "react": "19.1.1",
+    "react-dom": "19.1.1",
     "react-native": "0.82.1",
     "react-native-chart-kit": "^6.12.0",
     "react-native-gesture-handler": "^2.29.1",
@@ -35,6 +41,7 @@
     "react-native-screens": "^4.18.0",
     "react-native-svg": "^15.14.0",
     "react-native-vector-icons": "^10.3.0",
+    "react-native-web": "^0.21.4",
     "uuid": "^13.0.0"
   },
   "devDependencies": {
@@ -59,7 +66,9 @@
     "prettier": "2.8.8",
     "react-native-dotenv": "^3.4.11",
     "react-test-renderer": "19.1.1",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "^7.3.8",
+    "@tauri-apps/cli": "^2.13.1"
   },
   "engines": {
     "node": ">=20"

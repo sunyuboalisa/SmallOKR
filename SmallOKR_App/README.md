@@ -95,3 +95,37 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Web、Windows 和 macOS
+
+在 SmallOKR_App 目录使用 Node 22.12+ 和 npm ci 安装依赖。移动端继续使用 npm run android 或 npm run ios。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run web` | 在 http://127.0.0.1:5173 开发 |
+| `npm run build:web` | 将 dist 目录发布到站点根路径 |
+| `npm run desktop` | 启动当前系统的 Tauri 开发窗口 |
+| `npm run build:desktop` | 在 src-tauri/target/release/bundle 生成当前系统安装包 |
+
+桌面开发需要 Rust stable。macOS 需要 Xcode 命令行工具，Windows 需要 MSVC C++ 构建工具、Windows SDK 和 WebView2。也可以在 GitHub Actions 手动运行 SmallOKR Desktop，填写网关地址后下载两端的未签名构建产物。
+
+### 网关
+
+开发配置放在 .env.development.local，生产配置放在 .env.production.local。Vite 也会读取原有 .env 和 .env.local，请检查是否带入本机地址。示例域名应替换为实际网关。
+
+```dotenv
+API_BASE_URL=https://api.example.com
+USER_API_BASE_URL=https://accounts.example.com
+```
+
+用户网关留空时沿用业务网关。Web 未设置 API_BASE_URL 和 API_HOST 时使用同源路径，可由站点反向代理 /api/。桌面包需在构建前配置完整 HTTPS 地址。以上配置会打入客户端，请勿填写密钥。跨域部署时网关需允许实际站点来源、请求头和预检请求，包括开发来源 http://127.0.0.1:5173 和桌面来源（macOS 的 tauri://localhost、Windows 的 http://tauri.localhost）。各端独立保存登录状态。
+
+### Android 调试证书
+
+调试版默认使用系统信任的证书，并保留本机 HTTP 联调支持。如果开发网关使用自签名 CA，可把该 CA 的公开证书放到 `android/app/src/debug/res/raw/local_root_ca.crt` 后重新构建。请勿放入私钥。该目录中的本地证书不会参与发布版构建。
+
+### 客户端版本与发布
+
+各端统一使用 package.json 的三段版本号。Android versionCode 和 iOS CURRENT_PROJECT_VERSION 使用 主版本 × 10000 + 次版本 × 100 + 修订号，后两段各限两位。发布前运行 `npm run check:version -- v0.1.0`，替换为本次标签。同步更新 package-lock.json、Cargo.toml、Cargo.lock、Android 和 iOS 工程。
+
+推送版本标签会触发 Windows x64 安装包构建并上传至同名 GitHub Release。其他平台的本地正式包使用相同标签的代码和 external 网关。上传前核对包内版本、签名和目标架构。iOS 模拟器包不能安装到真机。

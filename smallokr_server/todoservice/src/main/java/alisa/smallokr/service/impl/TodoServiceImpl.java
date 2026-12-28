@@ -31,7 +31,7 @@ public class TodoServiceImpl implements TodoService {
 
     @Override
     public boolean updateTodo(Todo todo) {
-        throw new UnsupportedOperationException("Unimplemented method 'updateTodo'");
+        return todoMapper.updateTodo(todo);
     }
 
     @Override

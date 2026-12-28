@@ -33,7 +33,11 @@ const useTodoService = () => {
 
     // 获取重复字典项
     const getRepeatDicEntrys = () => {
-      return get('/api/v1/todo/dic/get', { dicName: 'repeat_dic' });
+      return get(
+        '/api/v1/todo/dic/get',
+        { dicName: 'repeat_dic' },
+        { showLoading: false },
+      );
     };
 
     // 添加重复 Todo
@@ -50,7 +54,7 @@ const useTodoService = () => {
 
     // 获取重复 Todo
     const getRepeat = (todoId: string) => {
-      return get('/api/v1/todo/getRepeat', { todoId });
+      return get('/api/v1/todo/getRepeat', { todoId }, { showLoading: false });
     };
 
     return {

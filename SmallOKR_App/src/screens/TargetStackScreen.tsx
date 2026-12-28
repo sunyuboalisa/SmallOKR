@@ -1,3 +1,4 @@
+import { useLayout } from '../hooks/useLayout';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AddTarget from '../components/EditTarget';
 import { Target, TargetHeaderRight } from '../components/Target';
@@ -8,6 +9,7 @@ import { useTheme } from '../state/ThemeContext';
 const TargetStack = createNativeStackNavigator<MyStackParamList>();
 
 const TargetStackScreen = () => {
+  const { floatingAdd, web } = useLayout();
   const theme = useTheme();
   return (
     <TargetStack.Navigator
@@ -27,6 +29,7 @@ const TargetStackScreen = () => {
       <TargetStack.Screen
         name="Target"
         options={{
+          headerShown: !web && !floatingAdd,
           headerRight: () => <TargetHeaderRight />,
           title: '目标',
         }}

@@ -12,13 +12,13 @@ import { AppConfigContext, AppConfigDispatchContext } from './AppConfigContext';
 const LightTheme: Theme = {
   ...DefaultTheme,
   colors: {
-    primary: '#2196F3',
+    primary: '#4054dc',
     background: '#ffffff',
-    card: '#F5F5F5',
+    card: '#f1f4fb',
     text: 'rgb(28, 28, 30)',
     border: 'transparent',
     notification: 'rgb(255, 59, 48)',
-    placeholder: 'gray',
+    placeholder: '#67738a',
     error: 'red',
   },
 };
@@ -27,13 +27,13 @@ const DarkTheme: Theme = {
   ...DefaultTheme,
   dark: true,
   colors: {
-    primary: 'gold',
-    background: '#000000',
-    card: '#333333',
+    primary: '#a7b4ff',
+    background: '#111626',
+    card: '#232b40',
     text: '#ffffff',
     border: 'transparent',
     notification: 'rgb(255, 59, 48)',
-    placeholder: 'gray',
+    placeholder: '#a2adc5',
     error: 'red',
   },
 };

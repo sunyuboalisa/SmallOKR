@@ -21,4 +21,17 @@ class TodoAccessTest {
         var t=new Todo();t.setUserId("alice");when(todos.findTodoById("mine")).thenReturn(t);
         var repeat=new TodoRepeat();repeat.setTodoId("mine");access.saveRepeat(repeat);verify(resource).require("todo","mine","update");
     }
+
+    @Test void draftUsesCreateAndExistingRequiresOwnerAndUpdate() {
+        assertTrue(access.authorizeSave("draft"));
+        verify(resource).require("todo","*","create");
+        var mine=new Todo();mine.setUserId("alice");
+        when(todos.findTodoById("mine")).thenReturn(mine);
+        assertFalse(access.authorizeSave("mine"));
+        verify(resource).require("todo","mine","update");
+        var other=new Todo();other.setUserId("bob");
+        when(todos.findTodoById("other")).thenReturn(other);
+        assertThrows(ResponseStatusException.class,()->access.authorizeSave("other"));
+        verifyNoMoreInteractions(resource);
+    }
 }

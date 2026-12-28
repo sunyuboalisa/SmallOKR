@@ -1,0 +1,42 @@
+name: SmallOKR Desktop
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 业务网关 HTTPS 地址
+        required: true
+      user_url:
+        description: 用户网关 HTTPS 地址（留空使用业务网关）
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: SmallOKR_App
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --registry=https://registry.npmjs.org --replace-registry-host=always
+      - run: npm run build:desktop
+        env:
+          API_BASE_URL: ${{ inputs.api_url }}
+          USER_API_BASE_URL: ${{ inputs.user_url }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmallOKR-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            SmallOKR_App/src-tauri/target/release/bundle/nsis/*.exe
+            SmallOKR_App/src-tauri/target/release/bundle/msi/*.msi
+            SmallOKR_App/src-tauri/target/release/bundle/dmg/*.dmg

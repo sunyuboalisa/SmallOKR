@@ -129,6 +129,11 @@ export const RepeatModal = ({
 
             <FlatList
               data={tempRepeats}
+              ListEmptyComponent={
+                <Text style={{ textAlign: 'center', color: colors?.text }}>
+                  暂无可用的重复周期
+                </Text>
+              }
               keyExtractor={item => item.repeatId}
               renderItem={({ item }) => (
                 <Item

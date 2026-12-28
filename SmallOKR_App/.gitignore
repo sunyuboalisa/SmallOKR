@@ -76,3 +76,13 @@ yarn-error.log
 
 # env
 .env*
+/dist/
+/src-tauri/target/
+/src-tauri/gen/
+
+/src-tauri/icons/android/
+/src-tauri/icons/ios/
+
+# Local Android debug CA
+/android/app/src/debug/res/raw/local_root_ca
+/android/app/src/debug/res/raw/local_root_ca.*

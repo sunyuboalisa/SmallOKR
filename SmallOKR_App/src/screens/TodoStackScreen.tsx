@@ -1,3 +1,4 @@
+import { useLayout } from '../hooks/useLayout';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AddTodo from '../components/EditTodo';
 import { Todo, PlanHeaderRight } from '../components/Todo';
@@ -8,6 +9,7 @@ import { useTheme } from '../state/ThemeContext';
 const TodoStack = createNativeStackNavigator<MyStackParamList>();
 
 const TodoStackScreen = () => {
+  const { floatingAdd, web } = useLayout();
   const theme = useTheme();
   return (
     <TodoStack.Navigator
@@ -24,6 +26,7 @@ const TodoStackScreen = () => {
         name="Todo"
         component={Todo}
         options={{
+          headerShown: !floatingAdd,
           headerRight: () => <PlanHeaderRight />,
           title: '待办',
         }}
@@ -31,7 +34,7 @@ const TodoStackScreen = () => {
       <TodoStack.Screen
         name="EditTodo"
         component={AddTodo}
-        options={{ title: '编辑待办' }}
+        options={{ title: '编辑待办', headerShown: !web }}
       />
     </TodoStack.Navigator>
   );

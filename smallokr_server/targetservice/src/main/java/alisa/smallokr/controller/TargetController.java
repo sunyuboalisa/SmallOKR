@@ -30,23 +30,19 @@ public class TargetController {
 
     @PostMapping("save")
     public Result<Boolean> addTarget(@RequestBody Target target, HttpServletRequest request) {
-        access.saveTarget(target);
-        UserContext userContext = UserContext.get();
-        String userId = userContext.getUserId();
+        boolean create = access.authorizeTargetSave(target);
+        target.setUserId(access.user());
+        if (target.getStatus() == null) target.setStatus("0");
+        if (!create) return new Result<>(targetService.updateTarget(target));
 
-        if (target.getId() != null && !target.getId().equals("")) {
-        } else {
-            target.setId(UUIDTool.getUUID());
-            target.setCreTime(LocalDateTime.now());
+        if (target.getId() == null || target.getId().isBlank()) target.setId(UUIDTool.getUUID());
+        target.setCreTime(LocalDateTime.now());
+        try {
+            return new Result<>(targetService.addTarget(target));
+        } catch (org.springframework.dao.DuplicateKeyException conflict) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "目标已存在");
         }
-
-        if (target.getStatus() == null) {
-            target.setStatus("0");
-        }
-        target.setUserId(userId);
-        boolean res = targetService.addTarget(target);
-
-        return new Result<>(res);
     }
 
     @DeleteMapping("delete")
@@ -60,7 +56,7 @@ public class TargetController {
     public Result<Boolean> updateTarget(Target target) {
         access.target(target.getId(),"update");
         target.setUserId(access.user());
-        boolean res = targetService.addTarget(target);
+        boolean res = targetService.updateTarget(target);
         return new Result<>(res);
     }
 

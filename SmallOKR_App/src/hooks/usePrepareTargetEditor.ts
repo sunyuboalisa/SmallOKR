@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { MobileStages, fetchStages } from '../service/mobileStages';
+import { useContext, useCallback, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { ITarget } from '../model/OKRModel';
 import useTargetService from '../service/TargetService';
 
 export function usePrepareTargetEditor() {
+  const cache = useContext(MobileStages);
   const service = useTargetService();
   const opening = useRef(false);
   const active = useRef(true);
@@ -20,17 +22,11 @@ export function usePrepareTargetEditor() {
       if (opening.current) return;
       opening.current = true;
       try {
-        const response = isNew
-          ? undefined
-          : await service.getResults({ targetId: target.id });
+        const results = isNew
+          ? []
+          : await (cache?.load(service, target.id) ??
+              fetchStages(service, target.id));
         if (!active.current) return;
-        const results = isNew ? [] : response?.data.data;
-        if (
-          (!isNew && String(response?.data.code) !== '200') ||
-          !Array.isArray(results)
-        ) {
-          throw new Error('Unable to load stage results');
-        }
         return { target, initialResults: results };
       } catch {
         if (active.current)
@@ -39,6 +35,6 @@ export function usePrepareTargetEditor() {
         opening.current = false;
       }
     },
-    [service],
+    [cache, service],
   );
 }

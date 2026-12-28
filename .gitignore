@@ -37,3 +37,6 @@ build/
 .env.*
 *.pem
 *.log
+
+# Local database connection notes
+/info

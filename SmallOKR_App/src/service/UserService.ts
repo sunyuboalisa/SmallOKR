@@ -16,33 +16,27 @@ const useUserService = () => {
       return sendRequest('post', '/api/v1/user/send', param);
     };
 
-    const login = async (param: { username: string; password: string }) => {
-      try {
-        const response = await sendRequest(
-          'post',
-          '/api/v1/user/signin',
-          param,
-        );
-        const token = response.data.data;
-        if (!token) {
-          return;
-        }
-
-        dispatch({
-          type: 'Login',
-          user: {
-            username: param.username,
-            password: param.password,
-            token: token,
-            namespaceUrl: '',
-            status: 'online',
-          },
-        });
-        return response;
-      } catch (error) {
-        throw error;
+    const getProfile = async () => {
+      const { data } = await get('/api/v1/user/profile', undefined, {
+        showLoading: false,
+      });
+      const profile = data?.data;
+      if (
+        String(data?.code) !== '200' ||
+        typeof profile?.username !== 'string' ||
+        !profile.username.trim() ||
+        (profile.email != null && typeof profile.email !== 'string')
+      ) {
+        throw new Error('个人信息加载失败');
       }
+      return {
+        username: profile.username as string,
+        email: (profile.email?.trim() ?? '') as string,
+      };
     };
+
+    const login = (param: { username: string; password: string }) =>
+      sendRequest('post', '/api/v1/user/signin', param);
 
     const logout = async () => {
       try {
@@ -113,6 +107,7 @@ const useUserService = () => {
     return {
       send,
       login,
+      getProfile,
       logout,
       signup,
       changePassword,

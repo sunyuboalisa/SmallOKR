@@ -3,6 +3,7 @@ import { ITodo, IUITodo } from '../model/OKRModel';
 import { TodoAction } from './Actions';
 
 interface TodoState {
+  date?: string;
   todos: ITodo[];
   uiTodos: IUITodo[];
   reload: boolean;
@@ -61,7 +62,12 @@ const TodoContextProvider = ({ children }: { children: React.ReactNode }) => {
           endTime: x.endDate,
           title: x.name,
         }));
-        return { ...state, todos: action.newTodos, uiTodos: temp };
+        return {
+          ...state,
+          date: action.date,
+          todos: action.newTodos,
+          uiTodos: temp,
+        };
       default:
         break;
     }

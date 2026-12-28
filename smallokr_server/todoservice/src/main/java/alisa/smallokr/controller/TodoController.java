@@ -36,18 +36,17 @@ public class TodoController {
 
     @PostMapping("/add")
     public Result<Boolean> addTodo(@RequestBody Todo todo, HttpServletRequest request) {
-        if(todo.getId()!=null && !todo.getId().isBlank()) access.todo(todo.getId(),"update");
-        else access.require("*","create");
-        UserContext userContext = UserContext.get();
-        String userId = userContext.getUserId();
-
-        if (todo.getId() != null && !todo.getId().equals("")) {
-        } else {
+        if (todo.getId() == null || todo.getId().isBlank()) {
             todo.setId(UUIDTool.getUUID());
         }
-        todo.setUserId(userId);
-        boolean res = todoService.saveTodo(todo);
-        return new Result<>(res);
+        boolean create = access.authorizeSave(todo.getId());
+        todo.setUserId(access.user());
+        try {
+            return new Result<>(create ? todoService.saveTodo(todo) : todoService.updateTodo(todo));
+        } catch (org.springframework.dao.DuplicateKeyException conflict) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, "Todo ID already in use");
+        }
     }
 
     @DeleteMapping("delete")
@@ -61,7 +60,7 @@ public class TodoController {
     public Result<Boolean> updateTodo(Todo todo) {
         access.todo(todo.getId(),"update");
         todo.setUserId(access.user());
-        boolean res = todoService.saveTodo(todo);
+        boolean res = todoService.updateTodo(todo);
         return new Result<>(res);
     }
 
@@ -95,7 +94,7 @@ public class TodoController {
         dayOfWeekMap.put(DayOfWeek.THURSDAY, "星期四");
         dayOfWeekMap.put(DayOfWeek.FRIDAY, "星期五");
         dayOfWeekMap.put(DayOfWeek.SATURDAY, "星期六");
-        dayOfWeekMap.put(DayOfWeek.SUNDAY, "星期天");
+        dayOfWeekMap.put(DayOfWeek.SUNDAY, "星期日");
         String chineseDay = dayOfWeekMap.get(dayOfWeek);
 
         var todo = todoService.getTodoByUserAndWeekDay(UserContext.get().isApplication()?null:userId, date, chineseDay);

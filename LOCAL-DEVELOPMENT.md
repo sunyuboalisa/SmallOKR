@@ -109,3 +109,14 @@ Gradle 的用户配置 `C:\Users\lenovo\.gradle\gradle.properties` 已配置本�
 Debug 客户端仍包含开发根证书与域名定向解析：`alisa.docker.local` → `10.89.0.201`；HTTPS 域名及证书校验正常保留。此配置属于客户端，不修改模拟器系统、hosts 或 root 权限。
 
 按用户要求，故障 SmallOKR_API_36 已删除并使用现有 Android 36 Google Play x86_64 镜像、Pixel 7 默认配置全新重建。旧 AVD 应用与登录数据已清除，未复用旧快照或手动调优配置。新实例以默认参数启动。
+
+## macOS 桌面端本机多租户联调
+
+在仓库根目录运行 `bash smallokr_server/run-desktop-local.sh`，按 Ctrl-C 停止。
+需要 Java 17、同级 alisa-cloud/packages 和 smallokr_server/target/package 中的服务包，以及已完成租户迁移的联调数据库。
+当 alisa-user 的数据库账号留空且两个库共用同一实例和联调账号时，可运行
+`USE_SHARED_LOCAL_MYSQL=1 bash smallokr_server/run-desktop-local.sh`。
+脚本只对本次进程统一签名配置，不改写 .env。客户端业务和用户地址均为 http://localhost:8080。
+
+业务服务须向 8084 的 /api/v1/authorization/check 校验租户权限，缺失地址会返回 503。
+账号服务须显式指定 smallokr 的 tenant 提供者，避免导入的 OAuth 样例覆盖为 local，导致租户请求返回 403。

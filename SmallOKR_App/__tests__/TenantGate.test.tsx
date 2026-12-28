@@ -1,9 +1,9 @@
 import React from 'react';
 import Renderer, {act} from 'react-test-renderer';
 import axios from 'axios';
-import TenantGate from '../src/components/TenantGate';
+import TenantGate, {ProfileSpaceButton} from '../src/components/TenantGate';
 import {UserContext, UserDispatchContext} from '../src/state/UserContext';
-jest.mock('react-native', () => ({View: 'View', Text: 'Text', ScrollView: 'ScrollView', TouchableOpacity: 'TouchableOpacity', TextInput: 'TextInput', ActivityIndicator: 'ActivityIndicator', StyleSheet: {create: (s: any) => s, hairlineWidth: 1}}));
+jest.mock('react-native', () => ({Platform: {OS:'ios'}, View: 'View', Text: 'Text', ScrollView: 'ScrollView', TouchableOpacity: 'TouchableOpacity', TextInput: 'TextInput', ActivityIndicator: 'ActivityIndicator', StyleSheet: {create: (s: any) => s, hairlineWidth: 1}}));
 jest.mock('../src/state/UserContext', () => {
   const R = require('react');return {UserContext: R.createContext(null), UserDispatchContext: R.createContext(null)};
 });
@@ -12,7 +12,7 @@ jest.mock('axios', () => ({__esModule: true, default: {create: jest.fn(), post: 
 const user = {username: 'alice', password: '', token: 'login-token', namespaceUrl: 'https://example.test', status: 'online' as const};
 const dispatch = jest.fn();
 const get = jest.fn();
-const Data = () => null;
+const Data = () => <ProfileSpaceButton/>;
 function fixture(info: any = user) {return <UserContext.Provider value={{userInfo: info, isLoading: false}}><UserDispatchContext.Provider value={dispatch}><TenantGate><Data/></TenantGate></UserDispatchContext.Provider></UserContext.Provider>;}
 beforeEach(() => {jest.clearAllMocks();(axios.create as jest.Mock).mockReturnValue({get});});
 test('legacy mode mounts business screens without selecting a tenant', async () => {
@@ -32,8 +32,19 @@ test('tenant mode gates data loading and clears business screens while switching
   expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({type: 'Login', user: expect.objectContaining({tenantId: 'a', token: 'tenant-a-token'})}));
   await act(async () => {tree.update(fixture(dispatch.mock.calls[0][0].user));});
   expect(tree.root.findAllByType(Data)).toHaveLength(1);
-  const switcher = tree.root.findAllByType('TouchableOpacity' as any).find(b => b.findAllByType('Text' as any).some(t => t.children.join('').includes('切换空间')))!;
+  const switcher = tree.root.findByType(Data).findByType('TouchableOpacity' as any);
+  expect(switcher.props.accessibilityLabel).toBe('切换空间，当前为A');
+  expect(tree.root.findAllByType('TouchableOpacity' as any)).toHaveLength(1);
   await act(async () => switcher.props.onPress());
+  expect(tree.root.findAllByType(Data)).toHaveLength(0);
+  await act(async () => tree.unmount());
+});
+
+test('an unauthorized workspace request reports why the login page returns', async () => {
+  get.mockRejectedValueOnce({response: {status: 401}});
+  let tree!: Renderer.ReactTestRenderer;
+  await act(async () => {tree = Renderer.create(fixture());});
+  expect(dispatch).toHaveBeenCalledWith({type: 'Logout', reason: expect.stringContaining('身份验证')});
   expect(tree.root.findAllByType(Data)).toHaveLength(0);
   await act(async () => tree.unmount());
 });

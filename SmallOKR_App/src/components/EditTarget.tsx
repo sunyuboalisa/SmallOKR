@@ -1,5 +1,5 @@
+import { MobileStages, fetchStages } from '../service/mobileStages';
 import {
-  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,141 +11,173 @@ import {
 } from 'react-native';
 import React, { useContext, useEffect, useState, useRef } from 'react';
 import useTargetService from '../service/TargetService';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+
 import { TargetDispatchContext } from '../state/TargetContext';
 import { ThemeContext } from '../state/ThemeContext';
 import { MyStackScreenProps } from '../common/NativeScreenTypes';
 import { IResult } from '../model/OKRModel';
 
+// Symbol keys remain local to the editor and are omitted from JSON.
+const draftKey = Symbol('draft');
+type StageRow = IResult & { [draftKey]?: number };
+const rowKey = (row: StageRow) => row.id || 'draft-' + row[draftKey];
+
 const EditTarget = ({
   navigation,
   route,
 }: MyStackScreenProps<'EditTarget'>) => {
-  const { target, initialResults } = route.params;
+  const { target, initialResults: prepared } = route.params;
+  const stages = useContext(MobileStages);
+  const initialResults = React.useMemo(
+    () => prepared ?? stages?.peek(target.id),
+    [prepared, stages, target.id],
+  );
 
   const targetService = useTargetService();
   const [description, onChangeDescription] = useState(target.description);
   const [targetName, onChangeTargetName] = useState(target.name);
-  const [results, setResults] = useState<IResult[]>(initialResults ?? []);
+  const [results, setResults] = useState<StageRow[]>(initialResults ?? []);
   const dispatch = useContext(TargetDispatchContext);
   const themeContext = useContext(ThemeContext);
-  const [showDeleteIcon, setShowDeleteIcon] = useState(false);
+  const colors = themeContext?.theme.colors;
+  const [removed, setRemoved] = useState<string[]>([]);
+  const nextKey = useRef(0);
+  const updateCell = (row: StageRow, field: 'name' | 'value', text: string) => {
+    setResults(current =>
+      current.map(item =>
+        rowKey(item) === rowKey(row) ? { ...item, [field]: text } : item,
+      ),
+    );
+  };
   const [showError, setShowError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const needsResults = initialResults === undefined && !!target.id;
+  const [stageStatus, setStageStatus] = useState(
+    needsResults ? 'loading' : 'ready',
+  );
+  const [retry, setRetry] = useState(0);
+  const blocked = saving || stageStatus !== 'ready';
+  const tableBlocked = stages ? saving : blocked;
+  const originalRows = useRef(initialResults);
   const savingRef = useRef(false);
 
   const onAddBtnPress = () => {
-    setResults(current => [
-      ...current,
-      {
-        id: '',
-        targetId: target.id,
-        name: '',
-        value: '',
-        creTime: new Date(),
-      },
-    ]);
+    const row = {
+      [draftKey]: ++nextKey.current,
+      id: '',
+      targetId: target.id,
+      name: '',
+      value: '',
+      creTime: new Date(),
+    };
+    setResults(current => [...current, row]);
   };
 
   const handleOKBtnPress = async () => {
-    if (savingRef.current) return;
+    if (blocked || savingRef.current) return;
     setSaveError('');
     if (targetName.trim() === '') {
       setShowError(true);
       setSaveError('请填写目标名称');
       return;
     }
+    stages?.invalidate(target.id);
     savingRef.current = true;
     setSaving(true);
     try {
-      const addTargetRes = await targetService.saveTarget({
+      const savedTarget = {
         name: targetName,
         description: description,
         id: target.id,
-        status: 0,
-      });
-      const addResultRes = await targetService.saveResult(results);
-      const getTargetsRes = await targetService.getTargets();
-      let data = getTargetsRes.data.data;
-
-      const newState = data.map(
-        (value: { id: any; name: any; description: any }) => ({
-          id: value.id,
-          name: value.name,
-          description: value.description,
-        }),
+        status: target.status ?? 0,
+      };
+      const addTargetRes = await targetService.saveTarget(savedTarget);
+      if (
+        String(addTargetRes.data.code) !== '200' ||
+        addTargetRes.data.data === false
+      )
+        throw Error('保存目标失败');
+      for (const id of removed) {
+        const response = await targetService.deleteResult(id);
+        if (
+          String(response.data.code) !== '200' ||
+          response.data.data === false
+        )
+          throw Error('删除阶段成果失败');
+        setResults(current => current.filter(row => row.id !== id));
+        setRemoved(current => current.filter(key => key !== id));
+      }
+      const originals = new Map(
+        originalRows.current?.map(row => [row.id, row]),
       );
-
-      if (String(addTargetRes.data.code) !== '200') {
-        throw new Error('保存目标失败');
+      const rows = results.filter(row => {
+        if (removed.includes(row.id)) return false;
+        if (!row.id) return !!(row.name.trim() || row.value.trim());
+        if (!stages) return true;
+        const original = originals.get(row.id);
+        return row.name !== original?.name || row.value !== original?.value;
+      });
+      if (rows.length) {
+        const response = await targetService.saveResult(rows);
+        if (
+          String(response.data.code) !== '200' ||
+          response.data.data === false
+        )
+          throw Error('保存阶段成果失败');
       }
-      if (String(addResultRes.data.code) !== '200') {
-        throw new Error('保存阶段成果失败');
-      }
-      dispatch({ type: 'Load', targets: newState });
+      dispatch({ type: 'Upsert', target: savedTarget });
       navigation.goBack();
     } catch (error) {
       console.error(error);
-      setSaveError('保存失败，请重试，输入内容已保留');
+      setSaveError('未能全部保存，请检查后重试');
     } finally {
+      stages?.invalidate(target.id);
       savingRef.current = false;
       setSaving(false);
     }
   };
 
-  const handleLongPress = () => {
-    setShowDeleteIcon(!showDeleteIcon);
-  };
-  const handleDeleteResult = async (item: IResult, index: number) => {
-    if (item.id === '') {
-      setResults(current =>
-        current.filter((_, resultIndex) => resultIndex !== index),
-      );
-      return;
-    }
-    const res = await targetService.deleteResult(item.id);
-    if (String(res.data.code) === '200') {
-      setResults(current => current.filter(result => result.id !== item.id));
-    } else {
-      throw new Error('删除阶段成果失败');
-    }
-  };
   useEffect(() => {
-    let active = true;
     onChangeDescription(target.description);
     onChangeTargetName(target.name);
+    setRemoved([]);
+    originalRows.current = initialResults;
     setResults(initialResults ?? []);
     setSaveError('');
-    const featchData = async () => {
-      try {
-        // 新的目标，id 为空，不请求阶段成果
-        if (initialResults !== undefined || target.id === '') {
-          return;
-        }
-        const res = await targetService.getResults({ targetId: target.id });
-        if (!active) return;
-        if (String(res.data.code) === '200') {
-          setResults(res.data.data);
-        } else {
-          throw new Error('获取阶段成果失败');
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    };
-    featchData();
-
-    return () => {
-      active = false;
-    };
+    setStageStatus(needsResults ? 'loading' : 'ready');
   }, [
     target.id,
     target.name,
     target.description,
     initialResults,
-    targetService,
+    needsResults,
   ]);
+
+  useEffect(() => {
+    if (!needsResults) return;
+    let active = true;
+    setStageStatus('loading');
+    const request = stages
+      ? stages.load(targetService, target.id)
+      : fetchStages(targetService, target.id);
+    request
+      .then(rows => {
+        if (!active) return;
+        originalRows.current = rows;
+        setResults(current => [
+          ...rows,
+          ...current.filter(row => row[draftKey] !== undefined),
+        ]);
+        setStageStatus('ready');
+      })
+      .catch(() => {
+        if (active) setStageStatus('failed');
+      });
+    return () => {
+      active = false;
+    };
+  }, [target.id, needsResults, targetService, stages, retry]);
 
   return (
     <KeyboardAvoidingView
@@ -243,131 +275,161 @@ const EditTarget = ({
                 阶段成果
               </Text>
               <Pressable
-                style={styles.addButton}
+                accessibilityRole="button"
+                accessibilityLabel="新增一行"
+                disabled={tableBlocked}
                 onPress={onAddBtnPress}
-                hitSlop={10}
+                style={[styles.addButton, tableBlocked && { opacity: 0.45 }]}
               >
-                <Ionicons
-                  name="add-circle"
-                  size={28}
-                  color={themeContext?.theme.colors.primary}
-                />
+                <Text style={{ fontWeight: '600', color: colors?.primary }}>
+                  ＋ 新增一行
+                </Text>
               </Pressable>
             </View>
 
-            <FlatList
-              scrollEnabled={false}
-              data={results}
-              keyExtractor={(item, index) => index.toString()}
-              renderItem={({ item, index }) => (
-                <Pressable
-                  onLongPress={handleLongPress}
-                  style={[
-                    styles.resultCard,
-                    {
-                      borderColor: themeContext?.theme.colors.border,
-                      backgroundColor: themeContext?.theme.colors.card,
-                    },
-                  ]}
+            {stageStatus === 'loading' && (
+              <Text style={{ color: themeContext?.theme.colors.text }}>
+                正在加载阶段成果…
+              </Text>
+            )}
+            {stageStatus === 'failed' && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setRetry(n => n + 1)}
+              >
+                <Text style={{ color: themeContext?.theme.colors.primary }}>
+                  阶段成果加载失败，点此重试
+                </Text>
+              </Pressable>
+            )}
+            {(stageStatus === 'ready' || !!stages) && (
+              <View
+                style={[
+                  styles.table,
+                  {
+                    borderColor: colors?.border,
+                    backgroundColor: colors?.card,
+                  },
+                ]}
+              >
+                <View
+                  style={[styles.row, { backgroundColor: colors?.background }]}
                 >
-                  <View style={styles.resultInputGroup}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.resultLabel,
-                          {
-                            color: themeContext?.theme.colors.text,
-                          },
-                        ]}
-                      >
-                        阶段名称
-                      </Text>
-                      <Ionicons
-                        name="close"
-                        size={24}
-                        color={themeContext?.theme.colors.primary}
-                        onPress={async () => {
-                          handleDeleteResult(item, index);
-                        }}
-                        style={[
-                          { paddingBottom: 10 }, // 保持原有样式
-                          // 当 showDeleteIcon 为 false 时，应用隐藏样式
-                          !showDeleteIcon && {
-                            opacity: 0,
-                            pointerEvents: 'none', // 禁用点击，防止误触
-                          },
-                        ]}
-                      />
-                    </View>
-                    <TextInput
-                      style={[
-                        styles.resultInput,
-                        {
-                          borderBottomColor: themeContext?.theme.colors.border,
-                          borderColor: themeContext?.theme.colors.border,
-                          color: themeContext?.theme.colors.text,
-                          backgroundColor:
-                            themeContext?.theme.colors.background,
-                        },
-                      ]}
-                      onChangeText={text =>
-                        setResults(current =>
-                          current.map((result, resultIndex) =>
-                            resultIndex === index
-                              ? { ...result, name: text }
-                              : result,
-                          ),
-                        )
-                      }
-                      value={item.name}
-                      placeholder="阶段名称"
-                      placeholderTextColor={themeContext?.theme.colors.text}
-                    />
-                  </View>
-
-                  <View style={styles.resultInputGroup}>
-                    <Text
-                      style={[
-                        styles.resultLabel,
-                        { color: themeContext?.theme.colors.text },
-                      ]}
-                    >
-                      阶段成果
+                  <Text
+                    style={[
+                      styles.heading,
+                      styles.first,
+                      { color: colors?.text },
+                    ]}
+                  >
+                    阶段名称
+                  </Text>
+                  <Text
+                    style={[
+                      styles.heading,
+                      styles.second,
+                      { color: colors?.text },
+                    ]}
+                  >
+                    具体成果
+                  </Text>
+                  <Text
+                    style={[
+                      styles.heading,
+                      styles.action,
+                      { color: colors?.text },
+                    ]}
+                  >
+                    操作
+                  </Text>
+                </View>
+                {!results.length && stageStatus === 'ready' && (
+                  <Pressable
+                    disabled={tableBlocked}
+                    onPress={onAddBtnPress}
+                    style={[styles.empty, { borderColor: colors?.border }]}
+                  >
+                    <Text style={{ color: colors?.primary }}>
+                      ＋ 添加第一行
                     </Text>
-                    <TextInput
-                      value={item.value}
+                  </Pressable>
+                )}
+                {results.map((row, index) => {
+                  const deleted = removed.includes(row.id);
+                  return (
+                    <View
+                      key={rowKey(row)}
                       style={[
-                        styles.resultInput,
-                        {
-                          borderBottomColor: themeContext?.theme.colors.border,
-                          borderColor: themeContext?.theme.colors.border,
-                          color: themeContext?.theme.colors.text,
-                          backgroundColor:
-                            themeContext?.theme.colors.background,
-                        },
+                        styles.row,
+                        styles.dataRow,
+                        { borderColor: colors?.border },
                       ]}
-                      onChangeText={text =>
-                        setResults(current =>
-                          current.map((result, resultIndex) =>
-                            resultIndex === index
-                              ? { ...result, value: text }
-                              : result,
-                          ),
-                        )
-                      }
-                      placeholder="具体成果"
-                      placeholderTextColor={themeContext?.theme.colors.text}
-                    />
-                  </View>
-                </Pressable>
-              )}
-            />
+                    >
+                      {(['name', 'value'] as const).map(field => {
+                        const name = field === 'name';
+                        const label = name ? '阶段名称' : '具体成果';
+                        return (
+                          <TextInput
+                            key={field}
+                            accessibilityLabel={`第${index + 1}行${label}`}
+                            placeholder={name ? '阶段名称' : '填写成果'}
+                            placeholderTextColor={colors?.placeholder}
+                            editable={!tableBlocked && !deleted}
+                            multiline
+                            scrollEnabled={false}
+                            style={[
+                              styles.cell,
+                              name ? styles.first : styles.second,
+                              {
+                                color: colors?.text,
+                                borderColor: colors?.border,
+                              },
+                              deleted && styles.deleted,
+                            ]}
+                            value={row[field]}
+                            onChangeText={text => updateCell(row, field, text)}
+                          />
+                        );
+                      })}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${
+                          deleted ? '撤销删除' : '删除'
+                        }第${index + 1}行`}
+                        disabled={tableBlocked}
+                        style={styles.action}
+                        onPress={() => {
+                          if (!row.id)
+                            setResults(current =>
+                              current.filter(item => item !== row),
+                            );
+                          else
+                            setRemoved(current =>
+                              deleted
+                                ? current.filter(id => id !== row.id)
+                                : [...current, row.id],
+                            );
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: deleted ? colors?.primary : colors?.error,
+                            fontSize: 13,
+                          }}
+                        >
+                          {deleted ? '撤销' : '删除'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+            {!!removed.length && (
+              <Text style={{ marginTop: 8, color: colors?.error }}>
+                保存时将删除 {removed.length} 行
+              </Text>
+            )}
           </View>
 
           {/* Action Buttons */}
@@ -387,14 +449,15 @@ const EditTarget = ({
             <Pressable
               style={[
                 styles.primaryButton,
+                blocked && { opacity: 0.55 },
                 {
                   backgroundColor: themeContext?.theme.colors.primary,
                 },
               ]}
               onPress={handleOKBtnPress}
-              disabled={saving}
+              disabled={blocked}
               accessibilityRole="button"
-              accessibilityState={{ disabled: saving }}
+              accessibilityState={{ disabled: blocked }}
             >
               <Text
                 style={[
@@ -413,15 +476,13 @@ const EditTarget = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { width: '100%', alignSelf: 'center', maxWidth: 800, flex: 1 },
   scrollContainer: {
     paddingBottom: 40,
     flexGrow: 1,
   },
   page: {
-    flex: 1,
+    flexGrow: 1,
     padding: 20,
   },
   card: {
@@ -441,7 +502,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 6,
   },
   sectionTitle: {
     fontSize: 18,
@@ -463,33 +524,39 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   multilineInput: {
-    height: 120,
+    height: 84,
     textAlignVertical: 'top',
     paddingTop: 12,
   },
-  resultCard: {
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
+  table: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'stretch' },
+  dataRow: { borderTopWidth: 1, minHeight: 50 },
+  first: { flex: 2, minWidth: 0 },
+  second: { flex: 3, minWidth: 0 },
+  heading: {
+    fontSize: 13,
+    fontWeight: '600',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    textAlignVertical: 'center',
   },
-  resultInputGroup: {
-    marginBottom: 16,
-  },
-  resultLabel: {
-    fontSize: 14,
-    marginBottom: 6,
-    fontWeight: '500',
-  },
-  resultInput: {
-    height: 42,
-    borderBottomWidth: 1,
+  cell: {
     fontSize: 15,
-    paddingVertical: 8,
+    lineHeight: 21,
+    paddingHorizontal: 10,
+    paddingVertical: 13,
+    borderRightWidth: 1,
+    textAlignVertical: 'top',
   },
-  addButton: {
-    padding: 4,
+  action: {
+    width: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    textAlign: 'center',
   },
+  deleted: { opacity: 0.45, textDecorationLine: 'line-through' },
+  empty: { borderTopWidth: 1, alignItems: 'center', paddingVertical: 18 },
+  addButton: { paddingVertical: 10 },
   buttonGroup: {
     marginTop: 24,
   },

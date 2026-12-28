@@ -1,3 +1,4 @@
+import { loadRepeatOptions } from '../service/repeatOptions';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,7 +13,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import AndDesign from 'react-native-vector-icons/AntDesign';
 import { DateCom } from './DateCom';
 import useTodoService from '../service/TodoService';
-import { TodoDispatchContext } from '../state/TodoContext';
+
 import dayjs from 'dayjs';
 import { ThemeContext } from '../state/ThemeContext';
 import { MyStackScreenProps } from '../common/NativeScreenTypes';
@@ -54,7 +55,7 @@ const parseBackendDate = (str: string | null) => {
 const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
   const todoService = useTodoService();
   const { todo } = route.params;
-  const dispatch = useContext(TodoDispatchContext);
+
   const themeContext = useContext(ThemeContext);
 
   const [todoName, onChangeTodoName] = useState(todo.name);
@@ -66,6 +67,8 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
   const [endDate, seEndDate] = useState<Date>(() =>
     parseBackendDate(todo.endDate),
   );
+  const [repeatFailed, setRepeatFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [repeat, setRepeat] = useState<RepeatUIModel[]>();
   const [isRepeatModalVisible, setIsRepeatModalVisible] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -109,17 +112,6 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
       if (selectedRepeats && selectedRepeats.length > 0)
         await todoService.addRepeat(selectedRepeats);
 
-      try {
-        const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
-        const localDateTime = now;
-
-        const res = await todoService.getTodosByDate(localDateTime);
-        const todos = res.data.data;
-
-        dispatch({ type: 'Load', newTodos: todos });
-      } catch (error) {
-        console.error('刷新待办失败', error);
-      }
       navigation.goBack();
     } catch (error) {
       console.error('保存待办失败', error);
@@ -141,40 +133,18 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
 
   useEffect(() => {
     let active = true;
+    setRepeatFailed(false);
+    setRepeat(undefined);
     const fetchData = async () => {
       try {
-        const [repeatDicRes, todoRepeatRes] = await Promise.all([
-          todoService.getRepeatDicEntrys(),
-          todoService.getRepeat(todo.id),
-        ]);
-
-        const todoRepeats = todoRepeatRes.data.data;
-
-        const resData = repeatDicRes.data.data.map(
-          (item: { id: any; entryValue: any }) => {
-            let entry = {
-              todoRepeatId: '',
-              repeatId: item.id,
-              title: item.entryValue,
-              selected: false,
-            };
-
-            todoRepeats.forEach(
-              (element: { repeatId: any; todoRepeatId: string }) => {
-                if (element.repeatId === item.id) {
-                  entry.todoRepeatId = element.todoRepeatId;
-                  entry.selected = true;
-                }
-              },
-            );
-
-            return entry;
-          },
+        const resData = await loadRepeatOptions(
+          todoService,
+          todo.id,
+          route.params.isNew,
         );
-
         if (active) setRepeat(resData);
-      } catch (error) {
-        console.error(error);
+      } catch {
+        if (active) setRepeatFailed(true);
       }
     };
 
@@ -182,7 +152,7 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
     return () => {
       active = false;
     };
-  }, [todo.id, todoService]);
+  }, [todo.id, todoService, route.params.isNew, retry]);
   return (
     <KeyboardAvoidingView
       style={[
@@ -287,7 +257,21 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
           </View>
 
           <View style={styles.inputContainer}>
-            <Select handlePress={() => setIsRepeatModalVisible(true)} />
+            {repeat ? (
+              <Select handlePress={() => setIsRepeatModalVisible(true)} />
+            ) : (
+              <Pressable
+                disabled={!repeatFailed}
+                onPress={() => setRetry(n => n + 1)}
+                style={styles.repeatContainer}
+              >
+                <Text style={{ color: themeContext?.theme.colors.text }}>
+                  {repeatFailed
+                    ? '重复设置加载失败，点此重试'
+                    : '正在加载重复设置…'}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -295,8 +279,10 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
           <Pressable
             style={{
               ...styles.button,
+              opacity: repeat ? 1 : 0.55,
               backgroundColor: themeContext?.theme.colors.primary,
             }}
+            disabled={!repeat}
             onPress={addTodo}
           >
             <Text
@@ -326,7 +312,13 @@ const EditTodo = ({ route, navigation }: MyStackScreenProps<'EditTodo'>) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
+  container: {
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 800,
+    flex: 1,
+    padding: 16,
+  },
   card: { borderRadius: 12, padding: 16, marginBottom: 16 },
   inputContainer: { marginBottom: 20 },
   timeContainer: {

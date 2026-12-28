@@ -37,7 +37,8 @@ public class ResultController {
                 }
             });
             long count = resultService.saveOrUpdateResult(results);
-            if (results.size() != count) {
+            // MySQL counts an updated row twice for INSERT ... ON DUPLICATE KEY UPDATE.
+            if (count < results.size()) {
                 res = false;
             }
         }

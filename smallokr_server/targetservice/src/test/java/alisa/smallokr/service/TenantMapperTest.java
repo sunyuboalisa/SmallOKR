@@ -31,8 +31,22 @@ class TenantMapperTest {
     @Test void applicationReadsAllPermittedTenantRowsButNoOtherTenant() {
         UserContext.get().setApplication(true);assertEquals(1,targets.findTargetByUser(null).size());
     }
+    @Test void clientUuidCanBeInsertedAndUpdatedByOwner() {
+        var target = new alisa.smallokr.entity.Target();
+        target.setId("1234567890abcdef1234567890abcdef");
+        target.setUserId("same-user");
+        target.setName("first");
+        assertTrue(targets.saveTarget(target));
+        target.setName("second");
+        assertTrue(targets.updateTarget(target));
+        target.setUserId("other");
+        assertFalse(targets.updateTarget(target));
+        assertEquals("second", targets.findTargetByID(target.getId()).getName());
+    }
     @Test void duplicateIdsCannotUpdateAnotherTenantsRow() {
-        var target=new alisa.smallokr.entity.Target();target.setId("b");target.setName("attacked");target.setUserId("same-user");targets.saveTarget(target);
+        var target=new alisa.smallokr.entity.Target();target.setId("b");target.setName("attacked");target.setUserId("same-user");
+        assertThrows(org.apache.ibatis.exceptions.PersistenceException.class, () -> targets.saveTarget(target));
+        assertFalse(targets.updateTarget(target));
         assertEquals("B",jdbc.queryForObject("select target_name from tb_target where target_id='b'",String.class));
     }
 }

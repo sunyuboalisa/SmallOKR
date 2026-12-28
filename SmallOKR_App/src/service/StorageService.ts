@@ -10,7 +10,10 @@ export const storageKeys = {
 export const StorageService = {
   async saveUser(user: User) {
     try {
-      await AsyncStorage.setItem(storageKeys.userInfo, JSON.stringify(user));
+      await AsyncStorage.setItem(
+        storageKeys.userInfo,
+        JSON.stringify({ ...user, password: '' }),
+      );
     } catch (e) {
       console.error('保存用户失败:', e);
     }
@@ -19,7 +22,7 @@ export const StorageService = {
   async getUser(): Promise<User | null> {
     try {
       const json = await AsyncStorage.getItem(storageKeys.userInfo);
-      return json ? (JSON.parse(json) as User) : null;
+      return json ? { ...(JSON.parse(json) as User), password: '' } : null;
     } catch (e) {
       console.error('读取用户失败:', e);
       return null;

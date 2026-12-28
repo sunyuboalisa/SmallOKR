@@ -78,12 +78,18 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.smallokr"
+
+    // The local development CA is optional. Keep both configurations debug-only.
+    def hasLocalCa = !fileTree("src/debug/res/raw") {
+        include "local_root_ca", "local_root_ca.*"
+    }.isEmpty()
+    sourceSets.debug.res.srcDir(hasLocalCa ? "src/debugWithCa/res" : "src/debugSystemCa/res")
     defaultConfig {
         applicationId "com.smallokr"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 100
+        versionName "0.1.0"
     }
     signingConfigs {
         debug {

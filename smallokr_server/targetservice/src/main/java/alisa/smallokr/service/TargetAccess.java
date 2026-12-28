@@ -29,9 +29,22 @@ public class TargetAccess {
         var target=targets.findTargetByID(targetId);
         if(target==null || !UserContext.get().isApplication() && !user().equals(target.getUserId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-    public void saveTarget(alisa.smallokr.entity.Target target) {
-        if(target.getId()!=null && !target.getId().isBlank()) target(target.getId(),"update");
-        else require("target","*","create");
+    // New clients allocate a UUID before saving so results can reference it.
+    public boolean authorizeTargetSave(alisa.smallokr.entity.Target draft) {
+        String id = draft.getId();
+        if (id != null && !id.isBlank()) {
+            var existing = targets.findTargetByID(id);
+            if (existing != null) {
+                if (!UserContext.get().isApplication() && !user().equals(existing.getUserId()))
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "目标不存在");
+                require("target", id, "update");
+                return false;
+            }
+            if (!id.matches("[0-9a-fA-F]{32}"))
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "目标不存在");
+        }
+        require("target", "*", "create");
+        return true;
     }
     public void saveResult(alisa.smallokr.entity.Result result) {
         owner(result.getTargetId());

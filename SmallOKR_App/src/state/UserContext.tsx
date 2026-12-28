@@ -17,6 +17,7 @@ import { USER_EVENTS } from '../common/EventType';
 export type UserState = {
   userInfo: User;
   isLoading: boolean;
+  sessionError?: string;
 };
 const getInitialBaseURL = () => defaultBusinessUrl;
 
@@ -57,6 +58,7 @@ function userReducer(state: UserState, action: UserAction): UserState {
       };
     case 'Logout':
       return {
+        sessionError: action.reason,
         userInfo: {
           ...state.userInfo,
           token: '',
@@ -92,7 +94,7 @@ export function UserContextProvider({
   const [state, dispatch] = useReducer(userReducer, initialState);
   const isInitialized = React.useRef(false);
   useEffect(() => {
-    const expireSession = () => dispatch({ type: 'Logout' });
+    const expireSession = () => dispatch({ type: 'Logout', reason: '会话失效，请确认空间地址与账号环境一致后重新登录。' });
     eventBus.on(USER_EVENTS.USER_SESSION_EXPIRED, expireSession);
     return () => eventBus.off(USER_EVENTS.USER_SESSION_EXPIRED, expireSession);
   }, []);

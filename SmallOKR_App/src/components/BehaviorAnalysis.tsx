@@ -5,7 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Dimensions,
+  useWindowDimensions,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
@@ -26,7 +26,8 @@ const BehaviorAnalysis = () => {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const screenWidth = Dimensions.get('window').width;
+  const {width} = useWindowDimensions();
+  const [screenWidth, setScreenWidth] = useState(width);
   const targetContext = useContext(TargetContext);
   const todoContext = useContext(TodoContext);
   const dispatch = useContext(TargetDispatchContext);
@@ -207,6 +208,7 @@ const BehaviorAnalysis = () => {
 
   return (
     <ScrollView
+      onLayout={event => setScreenWidth(event.nativeEvent.layout.width)}
       style={{
         ...styles.container,
         backgroundColor: themeContext?.theme.colors.background,

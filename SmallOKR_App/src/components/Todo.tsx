@@ -1,7 +1,13 @@
+import HeaderAddButton from './HeaderAddButton';
+import { useLayout } from '../hooks/useLayout';
 import { View, Text, Modal, TouchableOpacity } from 'react-native';
 import React, { useContext, useEffect, useState, useCallback } from 'react';
 import { StyleSheet } from 'react-native';
-import { NavigationProp, useNavigation } from '@react-navigation/native';
+import {
+  NavigationProp,
+  useNavigation,
+  useIsFocused,
+} from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { TodoContext, TodoDispatchContext } from '../state/TodoContext';
 import { TimeLine } from './TimeLine';
@@ -12,15 +18,19 @@ import { IUITodo } from '../model/OKRModel';
 import { MyStackScreenProps } from '../common/NativeScreenTypes';
 import { useUUID } from '../hooks/useUUID';
 
-const PlanHeaderRight = () => {
-  const themeContext = useContext(ThemeContext);
+const PlanHeaderRight = ({
+  date = dayjs().format('YYYY-MM-DD'),
+}: {
+  date?: string;
+}) => {
   const uuid = useUUID();
   const navigation =
     useNavigation<NavigationProp<MyReactNavigation.ParamList>>();
   const onAddBtnPress = () => {
-    const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
+    const now = date + ' ' + dayjs().format('HH:mm:ss');
 
     navigation.navigate('EditTodo', {
+      isNew: true,
       todo: {
         name: '',
         description: '',
@@ -31,16 +41,12 @@ const PlanHeaderRight = () => {
       },
     });
   };
-  return (
-    <Ionicons
-      name="add"
-      style={{ ...styles.addBtn, color: themeContext?.theme.colors.text }}
-      onPress={onAddBtnPress}
-    />
-  );
+  return <HeaderAddButton label="新增待办" onPress={onAddBtnPress} />;
 };
 
 const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
+  const { compact, floatingAdd } = useLayout();
+  const focused = useIsFocused();
   const todoService = useTodoService();
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedTodo, setSelectedTodo] = useState<IUITodo>();
@@ -53,6 +59,12 @@ const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
   const todoContext = useContext(TodoContext);
   const dispatch = useContext(TodoDispatchContext);
 
+  React.useLayoutEffect(() => {
+    if (!floatingAdd)
+      navigation.setOptions({
+        headerRight: () => <PlanHeaderRight date={date} />,
+      });
+  }, [date, floatingAdd, navigation]);
   const closeModal = () => {
     setModalVisible(false);
   };
@@ -63,10 +75,18 @@ const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
       if (!todo) return;
 
       navigation.navigate('EditTodo', {
-        todo: todo,
+        todo: {
+          ...todo,
+          beginDate: todo.beginDate.includes('-')
+            ? todo.beginDate
+            : date + ' ' + todo.beginDate,
+          endDate: todo.endDate.includes('-')
+            ? todo.endDate
+            : date + ' ' + todo.endDate,
+        },
       });
     },
-    [navigation, todoContext.todos],
+    [navigation, todoContext.todos, date],
   );
 
   const handleItemLongPress = useCallback((data: IUITodo) => {
@@ -88,15 +108,18 @@ const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
   };
 
   useEffect(() => {
+    if (!focused) return;
     let active = true;
     setLoading(true);
     setLoadFailed(false);
     const fetchData = async () => {
       try {
-        const res = await todoService.getTodosByDate(`${date} 00:00:00`);
+        const res = await todoService.getTodosByDate(`${date} 00:00:00`, {
+          showLoading: false,
+        });
         const todos = res.data.data;
         if (!Array.isArray(todos)) throw new Error('Invalid todo response');
-        if (active) dispatch({ type: 'Load', newTodos: todos });
+        if (active) dispatch({ type: 'Load', date, newTodos: todos });
       } catch {
         if (active) setLoadFailed(true);
       } finally {
@@ -104,8 +127,10 @@ const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
       }
     };
     fetchData();
-    return () => { active = false; };
-  }, [date, dispatch, reload, todoService]);
+    return () => {
+      active = false;
+    };
+  }, [date, dispatch, reload, todoService, focused]);
 
   const changeDate = (offset: number) => {
     setLoading(true);
@@ -121,28 +146,91 @@ const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
       }}
     >
       <View style={styles.dateBar}>
-        <TouchableOpacity accessibilityRole="button" onPress={() => changeDate(-1)}>
-          <Text style={{color: labelColor}}>前一天</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => changeDate(-1)}
+        >
+          <Text style={{ color: labelColor }}>前一天</Text>
         </TouchableOpacity>
-        <Text style={{color: labelColor}}>{date}</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={() => changeDate(1)}>
-          <Text style={{color: labelColor}}>后一天</Text>
+        <Text style={{ color: labelColor }}>{date}</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => changeDate(1)}
+        >
+          <Text style={{ color: labelColor }}>后一天</Text>
         </TouchableOpacity>
       </View>
+      {!compact && (
+        <View style={{ flexDirection: 'row', marginBottom: 20, gap: 6 }}>
+          {Array.from({ length: 7 }, (_, i) => {
+            const day = dayjs(date)
+              .subtract((dayjs(date).day() + 6) % 7, 'day')
+              .add(i, 'day');
+            const value = day.format('YYYY-MM-DD');
+            const selected = value === date;
+            return (
+              <TouchableOpacity
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (!selected) {
+                    setLoading(true);
+                    setDate(value);
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 14,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  backgroundColor: selected
+                    ? '#4054dc'
+                    : themeContext?.theme.colors.card,
+                }}
+              >
+                <Text style={{ color: selected ? 'white' : labelColor }}>
+                  周{'一二三四五六日'[i]}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 20,
+                    fontWeight: '600',
+                    marginTop: 6,
+                    color: selected ? 'white' : labelColor,
+                  }}
+                >
+                  {day.date()}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
       <TimeLine
-        data={loading || loadFailed ? [] : todoContext.uiTodos}
-        refreshing={loading}
+        data={
+          todoContext.date !== date || loadFailed ? [] : todoContext.uiTodos
+        }
+        refreshing={loading && todoContext.date !== date}
         onRefresh={() => setReload(value => value + 1)}
         empty={
-          <TouchableOpacity disabled={!loadFailed} onPress={() => setReload(value => value + 1)}>
-            <Text style={[styles.emptyMessage, {color: labelColor}]}>
-              {loading ? '正在加载待办…' : loadFailed ? '待办加载失败，点此重试' : '这一天没有待办'}
+          <TouchableOpacity
+            disabled={!loadFailed}
+            onPress={() => setReload(value => value + 1)}
+          >
+            <Text style={[styles.emptyMessage, { color: labelColor }]}>
+              {loading
+                ? '正在加载待办…'
+                : loadFailed
+                ? '待办加载失败，点此重试'
+                : '这一天没有待办'}
             </Text>
           </TouchableOpacity>
         }
         handleItemPress={handleItemPress}
         handleItemLongPress={handleItemLongPress}
       />
+      {floatingAdd && <PlanHeaderRight date={date} />}
       <Modal
         animationType="fade"
         transparent={true}
@@ -206,9 +294,16 @@ const Todo = ({ navigation }: MyStackScreenProps<'Todo'>) => {
 };
 
 const styles = StyleSheet.create({
-  dateBar: {flexDirection: 'row', justifyContent: 'space-between', padding: 12},
-  emptyMessage: {textAlign: 'center', paddingTop: 40},
+  dateBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    padding: 12,
+  },
+  emptyMessage: { textAlign: 'center', paddingTop: 40 },
   container: {
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 960,
     flex: 1,
     padding: 20,
   },
@@ -219,9 +314,6 @@ const styles = StyleSheet.create({
   },
 
   modalSize: {
-    fontSize: 24,
-  },
-  addBtn: {
     fontSize: 24,
   },
   modalMask: {

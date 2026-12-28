@@ -1,3 +1,5 @@
+import { useTheme } from '../state/ThemeContext';
+import { AuthLayout } from '../components/AuthLayout';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -6,8 +8,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import useUserService from '../service/UserService';
 import { MyStackScreenProps } from '../common/NativeScreenTypes';
@@ -16,6 +16,7 @@ export const ForgotPasswordScreen = ({
   navigation,
 }: MyStackScreenProps<'ForgotPassword'>) => {
   // 状态管理
+  const { theme } = useTheme();
   const userService = useUserService();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -64,10 +65,7 @@ export const ForgotPasswordScreen = ({
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
+    <AuthLayout>
       {/* 步骤指示器 */}
       <View style={styles.stepIndicator}>
         <View style={[styles.step, activeStep === 1 && styles.activeStep]}>
@@ -81,12 +79,16 @@ export const ForgotPasswordScreen = ({
 
       {activeStep === 1 ? (
         // 第一步：邮箱验证
-        <View style={styles.formContainer}>
-          <Text style={styles.title}>找回密码</Text>
-          <Text style={styles.subtitle}>请输入注册邮箱接收验证码</Text>
+        <View>
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            找回密码
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.text }]}>
+            请输入注册邮箱接收验证码
+          </Text>
 
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: theme.colors.text }]}
             placeholder="电子邮箱"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -106,12 +108,16 @@ export const ForgotPasswordScreen = ({
         </View>
       ) : (
         // 第二步：密码重置
-        <View style={styles.formContainer}>
-          <Text style={styles.title}>设置新密码</Text>
-          <Text style={styles.subtitle}>验证码已发送至：{email}</Text>
+        <View>
+          <Text style={[styles.title, { color: theme.colors.text }]}>
+            设置新密码
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.colors.text }]}>
+            验证码已发送至：{email}
+          </Text>
 
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: theme.colors.text }]}
             placeholder="验证码"
             keyboardType="number-pad"
             value={code}
@@ -120,7 +126,7 @@ export const ForgotPasswordScreen = ({
           />
 
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: theme.colors.text }]}
             placeholder="新密码（至少6位）"
             secureTextEntry
             value={newPassword}
@@ -128,7 +134,7 @@ export const ForgotPasswordScreen = ({
           />
 
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: theme.colors.text }]}
             placeholder="确认新密码"
             secureTextEntry
             value={confirmPassword}
@@ -151,17 +157,11 @@ export const ForgotPasswordScreen = ({
           {activeStep === 1 ? '返回登录' : '返回修改邮箱'}
         </Text>
       </TouchableOpacity>
-    </KeyboardAvoidingView>
+    </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-    paddingHorizontal: 24,
-    justifyContent: 'center',
-  },
   stepIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   activeStep: {
-    backgroundColor: '#007aff',
+    backgroundColor: '#4054dc',
   },
   stepText: {
     color: '#fff',
@@ -188,16 +188,6 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: '#e0e0e0',
     marginHorizontal: 8,
-  },
-  formContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
   },
   title: {
     fontSize: 22,
@@ -220,12 +210,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 16,
     fontSize: 16,
-    backgroundColor: '#f9f9f9',
   },
   button: {
     height: 50,
     borderRadius: 8,
-    backgroundColor: '#007aff',
+    backgroundColor: '#4054dc',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 8,
@@ -243,7 +232,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   backText: {
-    color: '#007aff',
+    color: '#4054dc',
     fontSize: 15,
   },
 });

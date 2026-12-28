@@ -26,13 +26,15 @@
         <include refid="scope"/>
         insert into tb_target(target_id,target_name,target_description,user_id,cre_time,target_status<if test="_tenant != null and _tenant != ''">,tenant_id</if>)
         values (#{id},#{name},#{description},#{userId},#{creTime},#{status}<if test="_tenant != null and _tenant != ''">,#{_tenant}</if>)
-        ON DUPLICATE KEY UPDATE
-        <choose><when test="_tenant != null and _tenant != ''">
-        target_name = CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(target_name) ELSE target_name END,
-        target_description = CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(target_description) ELSE target_description END,
-        target_status = CASE WHEN tenant_id=VALUES(tenant_id) THEN VALUES(target_status) ELSE target_status END
-        </when><otherwise>target_name=VALUES(target_name),target_description=VALUES(target_description),target_status=VALUES(target_status)</otherwise></choose>
     </insert>
+
+    <update id="updateTarget" parameterType="alisa.smallokr.entity.Target">
+        <include refid="scope"/>
+        update tb_target set target_name=#{name}, target_description=#{description},
+            target_status=coalesce(#{status}, target_status)
+        where target_id=#{id} <include refid="tenant"/>
+        <if test="!@com.alisa.model.UserContext@get().isApplication()">and user_id=#{userId}</if>
+    </update>
 
     <!-- deleteTarget --> 
 

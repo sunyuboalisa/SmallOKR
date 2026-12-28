@@ -15,8 +15,22 @@ public class TodoAccess {
     public TodoAccess(TodoMapper todos,TodoRepeatMapper repeats,ResourceAccess access) { this.todos=todos;this.repeats=repeats;this.access=access; }
     public String user() { return UserContext.get().getUserId(); }
     public void require(String id,String action) { access.require("todo",id,action); }
+    // Client-generated IDs are also used by the subsequent repeat requests.
+    public boolean authorizeSave(String id) {
+        var existing = todos.findTodoById(id);
+        if (existing == null) {
+            require("*", "create");
+            return true;
+        }
+        authorizeExisting(existing, id, "update");
+        return false;
+    }
+
     public void todo(String id,String action) {
-        var todo=todos.findTodoById(id);
+        authorizeExisting(todos.findTodoById(id), id, action);
+    }
+
+    private void authorizeExisting(alisa.smallokr.entity.Todo todo, String id, String action) {
         if(todo==null || !UserContext.get().isApplication() && !user().equals(todo.getUserId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         require(id,action);
     }

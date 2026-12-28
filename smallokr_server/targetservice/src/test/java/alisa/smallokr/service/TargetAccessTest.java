@@ -12,6 +12,19 @@ class TargetAccessTest {
     TargetAccess access=new TargetAccess(targets,results,resource);
     @BeforeEach void user() {var u=new UserContext();u.setUserId("alice");UserContext.set(u);}
     @AfterEach void clear() {UserContext.remove();}
+    @Test void clientUuidNeedsCreateThenUpdatePermission() {
+        var draft = new Target();
+        draft.setId("1234567890abcdef1234567890abcdef");
+        assertTrue(access.authorizeTargetSave(draft));
+        verify(resource).require("target", "*", "create");
+        draft.setUserId("alice");
+        when(targets.findTargetByID(draft.getId())).thenReturn(draft);
+        assertFalse(access.authorizeTargetSave(draft));
+        verify(resource).require("target", draft.getId(), "update");
+        draft.setUserId("bob");
+        assertThrows(ResponseStatusException.class, () -> access.authorizeTargetSave(draft));
+        verifyNoMoreInteractions(resource);
+    }
     @Test void anotherUsersTargetCannotBeReadOrChanged() {
         var t=new Target();t.setId("other");t.setUserId("bob");when(targets.findTargetByID("other")).thenReturn(t);
         for(String action:java.util.List.of("read","update","delete")) assertThrows(ResponseStatusException.class,()->access.target("other",action));

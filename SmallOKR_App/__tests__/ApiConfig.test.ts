@@ -13,3 +13,12 @@ test('explicit profile replaces a saved address while legacy profiles retain it'
   expect(restoredBusinessUrl(savedUrl)).toBe(API_BASE_URL ? defaultBusinessUrl : savedUrl);
   expect(restoredBusinessUrl()).toBe(defaultBusinessUrl);
 });
+
+if (require('node:process').env.APP_ENV === 'local') {
+  test('local mode replaces a remembered external gateway for both services', () => {
+    const space = restoredBusinessUrl('https://previous.example.com');
+    expect(space).toBe('http://localhost:8080');
+    expect(requestBaseUrl('/api/v1/user/signin', space)).toBe(space);
+    expect(requestBaseUrl('/target-service/api/v1/target/get', space)).toBe(space);
+  });
+}

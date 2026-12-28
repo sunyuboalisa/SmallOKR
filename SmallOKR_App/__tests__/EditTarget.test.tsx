@@ -1,3 +1,4 @@
+import { createMobileStages, MobileStages } from '../src/service/mobileStages';
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { TextInput } from 'react-native';
@@ -5,7 +6,12 @@ import EditTarget from '../src/components/EditTarget';
 import { TargetContextProvider } from '../src/state/TargetContext';
 
 const mockGetResults = jest.fn();
-const mockService = { getResults: mockGetResults };
+const mockService = {
+  getResults: mockGetResults,
+  saveTarget: jest.fn(),
+  saveResult: jest.fn(),
+  deleteResult: jest.fn(),
+};
 
 jest.mock('react-native', () => {
   const React = require('react');
@@ -127,4 +133,155 @@ test('renders prepared results immediately without refetching and keeps edits lo
     renderer.root.findAllByType(TextInput).map(input => input.props.value),
   ).toContain('Edited stage');
   await ReactTestRenderer.act(async () => renderer.unmount());
+});
+
+test('keeps edits while retrying stages and commits table changes only on save', async () => {
+  let rejectLoad!: (error: Error) => void;
+  mockGetResults
+    .mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectLoad = reject;
+      }),
+    )
+    .mockResolvedValueOnce({
+      data: {
+        code: 200,
+        data: [{ id: 's', name: 'first', value: 'old', targetId: 'a' }],
+      },
+    });
+  const ok = { data: { code: 200, data: true } };
+  mockService.saveTarget.mockResolvedValue(ok);
+  mockService.saveResult.mockResolvedValue(ok);
+  mockService.deleteResult.mockResolvedValue(ok);
+  const goBack = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  const act = ReactTestRenderer.act;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <TargetContextProvider>
+        <EditTarget
+          navigation={{ goBack } as any}
+          route={
+            {
+              params: {
+                target: { id: 'a', name: 'original', description: '' },
+              },
+            } as any
+          }
+        />
+      </TargetContextProvider>,
+    );
+  });
+  const byLabel = (accessibilityLabel: string) =>
+    tree.root.findByProps({ accessibilityLabel }).props;
+  const press = async (label: string) => {
+    await act(async () => {
+      byLabel(label).onPress();
+    });
+  };
+  expect(byLabel('新增一行').disabled).toBe(true);
+  await act(async () => {
+    tree.root
+      .findByProps({ placeholder: '请输入目标名称' })
+      .props.onChangeText('draft');
+    rejectLoad(Error('offline'));
+  });
+  expect(byLabel('新增一行').disabled).toBe(true);
+  await act(async () => {
+    tree.root
+      .findByProps({ children: '阶段成果加载失败，点此重试' })
+      .parent!.props.onPress();
+  });
+  expect(
+    tree.root.findByProps({ placeholder: '请输入目标名称' }).props.value,
+  ).toBe('draft');
+  await press('删除第1行');
+  expect(mockService.deleteResult).not.toHaveBeenCalled();
+  await press('撤销删除第1行');
+  await press('新增一行');
+  await press('新增一行');
+  await act(async () => {
+    byLabel('第1行具体成果').onChangeText('edited');
+    byLabel('第3行阶段名称').onChangeText('final');
+    byLabel('第3行具体成果').onChangeText('done');
+  });
+  await press('删除第2行');
+  expect(byLabel('第2行具体成果').value).toBe('done');
+  await act(async () => {
+    await tree.root
+      .findByProps({ children: '保存目标' })
+      .parent!.props.onPress();
+  });
+  expect(mockService.deleteResult).not.toHaveBeenCalled();
+  expect(mockService.saveResult).toHaveBeenCalledWith([
+    expect.objectContaining({ id: 's', value: 'edited' }),
+    expect.objectContaining({
+      id: '',
+      name: 'final',
+      value: 'done',
+      targetId: 'a',
+    }),
+  ]);
+  expect(goBack).toHaveBeenCalled();
+  await act(async () => tree.unmount());
+});
+
+test('mobile keeps new rows typed during loading and opens warm stages without a second request', async () => {
+  const stages = createMobileStages();
+  let finish!: (response: any) => void;
+  mockGetResults.mockReset().mockReturnValueOnce(
+    new Promise(resolve => {
+      finish = resolve;
+    }),
+  );
+  const act = ReactTestRenderer.act;
+  const element = (
+    <MobileStages.Provider value={stages}>
+      <TargetContextProvider>
+        <EditTarget
+          navigation={{} as any}
+          route={
+            {
+              params: { target: { id: 'one', name: 'goal', description: '' } },
+            } as any
+          }
+        />
+      </TargetContextProvider>
+    </MobileStages.Provider>
+  );
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  const props = (accessibilityLabel: string) =>
+    tree.root.findByProps({ accessibilityLabel }).props;
+  await act(async () => {
+    tree = ReactTestRenderer.create(element);
+  });
+  expect(props('新增一行').disabled).toBe(false);
+  expect(
+    tree.root.findByProps({ children: '保存目标' }).parent!.props.disabled,
+  ).toBe(true);
+  await act(async () => {
+    props('新增一行').onPress();
+  });
+  await act(async () => {
+    props('第1行阶段名称').onChangeText('draft');
+  });
+  await act(async () => {
+    finish({
+      data: {
+        code: 200,
+        data: [{ id: 's', name: 'server', value: 'saved', targetId: 'one' }],
+      },
+    });
+  });
+  expect(props('第1行阶段名称').value).toBe('server');
+  expect(props('第2行阶段名称').value).toBe('draft');
+  await act(async () => tree.unmount());
+  await act(async () => {
+    tree = ReactTestRenderer.create(element);
+  });
+  expect(mockGetResults).toHaveBeenCalledTimes(1);
+  expect(props('第1行阶段名称').value).toBe('server');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('draft');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('正在加载阶段成果');
+  await act(async () => tree.unmount());
 });

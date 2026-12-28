@@ -1,6 +1,7 @@
+import { useLayout } from '../hooks/useLayout';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import React, { useContext, useCallback, memo } from 'react';
-import dayjs from 'dayjs';
+import { formatTodoTime as formatTime } from '../service/todoTime';
 import { ThemeContext } from '../state/ThemeContext';
 type DataType = {
   id: string;
@@ -22,12 +23,6 @@ interface TimeLineProps {
   onRefresh?: () => void;
   empty?: React.ReactElement;
 }
-const formatTime = (value?: string) =>
-  value
-    ? dayjs(value).isValid()
-      ? dayjs(value).format('HH:mm')
-      : value.slice(0, 5)
-    : '';
 const Item = memo(
   ({ item, color, handlePress, handleLongPress }: ItemProps) => {
     const colors = useContext(ThemeContext)?.theme.colors;
@@ -68,6 +63,19 @@ const Item = memo(
               {item.title}
             </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.title + '的更多操作'}
+            onPress={() => handleLongPress(item)}
+            style={{
+              width: 40,
+              height: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: colors?.text, fontSize: 18 }}>•••</Text>
+          </Pressable>
         </Pressable>
       </View>
     );
@@ -81,6 +89,7 @@ const TimeLine = ({
   onRefresh,
   empty,
 }: TimeLineProps) => {
+  const { floatingAdd } = useLayout();
   const colors = useContext(ThemeContext)?.theme.colors;
   const color = colors?.card;
   const renderItem = useCallback(
@@ -118,7 +127,10 @@ const TimeLine = ({
           </Text>
         )
       }
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[
+        styles.list,
+        floatingAdd && { paddingBottom: 92 },
+      ]}
     />
   );
 };

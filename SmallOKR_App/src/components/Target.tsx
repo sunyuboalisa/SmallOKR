@@ -1,3 +1,6 @@
+import { MobileStages } from '../service/mobileStages';
+import HeaderAddButton from './HeaderAddButton';
+import { useLayout } from '../hooks/useLayout';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React, { useContext, useState, useCallback, memo } from 'react';
 import { FlatList } from 'react-native';
@@ -11,30 +14,23 @@ import {
   MyStackParamList,
   MyStackScreenProps,
 } from '../common/NativeScreenTypes';
-import { NavigationProp, useNavigation } from '@react-navigation/native';
+import {
+  NavigationProp,
+  useNavigation,
+  useIsFocused,
+} from '@react-navigation/native';
 import { useUUID } from '../hooks/useUUID';
-import { usePrepareTargetEditor } from '../hooks/usePrepareTargetEditor';
 
 const TargetHeaderRight = () => {
-  const themeContext = useContext(ThemeContext);
   const navigation = useNavigation<NavigationProp<MyStackParamList>>();
   const uuid = useUUID();
-  const prepareEditor = usePrepareTargetEditor();
 
-  const onAddBtnPress = async () => {
-    const params = await prepareEditor(
-      { description: '', name: '', id: uuid.generateUUID(), status: 0 },
-      true,
-    );
-    if (params) navigation.navigate('EditTarget', params);
-  };
-  return (
-    <Ionicons
-      name="add"
-      style={{ ...styles.addBtn, color: themeContext?.theme.colors.text }}
-      onPress={onAddBtnPress}
-    />
-  );
+  const onAddBtnPress = () =>
+    navigation.navigate('EditTarget', {
+      target: { description: '', name: '', id: uuid.generateUUID(), status: 0 },
+      initialResults: [],
+    });
+  return <HeaderAddButton label="新增目标" onPress={onAddBtnPress} />;
 };
 
 const TargetRow = memo(
@@ -60,22 +56,31 @@ const TargetRow = memo(
 );
 
 const Target = ({ navigation }: MyStackScreenProps<'Target'>) => {
+  const { columns, floatingAdd } = useLayout();
   const targetService = useTargetService();
-  const prepareEditor = usePrepareTargetEditor();
+
   const themeContext = useContext(ThemeContext);
   const [modalVisible, setModalVisible] = useState(false);
   const targetContext = useContext(TargetContext);
+  const focused = useIsFocused();
+  const stages = useContext(MobileStages);
+  React.useEffect(() => {
+    if (!focused) return;
+    // Bound speculative reads even for large lists.
+    for (const target of targetContext.targets.slice(0, 3))
+      stages?.prefetch(targetService, target.id);
+  }, [focused, stages, targetService, targetContext.targets]);
   const dispatch = useContext(TargetDispatchContext);
   const [selectedTarget, setSelectedTarget] = useState<ITarget>();
   const closeModal = () => {
     setModalVisible(false);
   };
   const handlePress = useCallback(
-    async (target: ITarget) => {
-      const params = await prepareEditor(target);
-      if (params) navigation.navigate('EditTarget', params);
+    (target: ITarget) => {
+      stages?.prefetch(targetService, target.id);
+      navigation.navigate('EditTarget', { target });
     },
-    [navigation, prepareEditor],
+    [navigation, stages, targetService],
   );
   const handleLongPress = useCallback((target: ITarget) => {
     setSelectedTarget(target);
@@ -97,6 +102,7 @@ const Target = ({ navigation }: MyStackScreenProps<'Target'>) => {
     if (selectedTarget) {
       try {
         await targetService.deleteTarget(selectedTarget.id);
+        stages?.invalidate(selectedTarget.id);
         dispatch({ type: 'Delete', targetId: selectedTarget.id });
       } catch (error) {
         console.error('删除目标失败：', error);
@@ -147,11 +153,24 @@ const Target = ({ navigation }: MyStackScreenProps<'Target'>) => {
       }}
     >
       <FlatList
+        contentContainerStyle={
+          floatingAdd && { paddingTop: 14, paddingBottom: 92 }
+        }
+        key={columns}
+        numColumns={columns}
+        renderItem={({ item }) => (
+          <View
+            style={{
+              width: columns === 3 ? '33.333%' : columns === 2 ? '50%' : '100%',
+            }}
+          >
+            {renderItem({ item })}
+          </View>
+        )}
         keyExtractor={item => item.id}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={7}
-        renderItem={renderItem}
         data={targetContext.targets}
         ListEmptyComponent={
           <Text
@@ -162,10 +181,11 @@ const Target = ({ navigation }: MyStackScreenProps<'Target'>) => {
               fontSize: 14,
             }}
           >
-            暂无目标，点击右上角添加
+            暂无目标，点击加号添加
           </Text>
         }
       />
+      {floatingAdd && <TargetHeaderRight />}
       <Modal
         animationType="fade" // 改为淡入淡出动画
         transparent={true}
@@ -237,9 +257,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   title: {
-    fontSize: 24,
-  },
-  addBtn: {
     fontSize: 24,
   },
   modalMask: {

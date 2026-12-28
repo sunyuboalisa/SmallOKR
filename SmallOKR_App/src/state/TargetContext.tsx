@@ -21,6 +21,13 @@ const TargetDispatchContext = createContext(initialDispatch);
 const TargetContextProvider = (props: { children: React.ReactNode }) => {
   const TargetReducer = (state: TargetState, action: TargetAction) => {
     switch (action.type) {
+      case 'Upsert': {
+        const targets = [...state.targets];
+        const index = targets.findIndex(item => item.id === action.target.id);
+        if (index === -1) targets.push(action.target);
+        else targets[index] = { ...targets[index], ...action.target };
+        return { ...state, targets };
+      }
       case 'Add':
         return { ...state, targets: [...state.targets, action.newTarget] };
       case 'Delete':

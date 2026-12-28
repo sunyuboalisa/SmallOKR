@@ -1,6 +1,7 @@
+import { useTheme } from '../state/ThemeContext';
+import { AuthLayout } from '../components/AuthLayout';
 import React, { useState } from 'react';
 import {
-  View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -13,6 +14,7 @@ import { MyStackScreenProps } from '../common/NativeScreenTypes';
 export const RegisterScreen = ({
   navigation,
 }: MyStackScreenProps<'Register'>) => {
+  const { theme } = useTheme();
   const userService = useUserService();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -52,11 +54,11 @@ export const RegisterScreen = ({
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>注册账号</Text>
+    <AuthLayout>
+      <Text style={[styles.title, { color: theme.colors.text }]}>注册账号</Text>
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: theme.colors.text }]}
         placeholder="用户名"
         value={username}
         onChangeText={setUsername}
@@ -64,7 +66,7 @@ export const RegisterScreen = ({
       />
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: theme.colors.text }]}
         placeholder="邮箱"
         value={email}
         onChangeText={setEmail}
@@ -73,7 +75,7 @@ export const RegisterScreen = ({
       />
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: theme.colors.text }]}
         placeholder="密码"
         value={password}
         onChangeText={setPassword}
@@ -81,7 +83,7 @@ export const RegisterScreen = ({
       />
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: theme.colors.text }]}
         placeholder="确认密码"
         value={confirmPassword}
         onChangeText={setConfirmPassword}
@@ -97,17 +99,11 @@ export const RegisterScreen = ({
       <TouchableOpacity style={styles.link} onPress={() => navigation.goBack()}>
         <Text style={styles.linkText}>已有账号？去登录</Text>
       </TouchableOpacity>
-    </View>
+    </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 20,
-    backgroundColor: '#fff',
-  },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
@@ -124,7 +120,7 @@ const styles = StyleSheet.create({
   },
   button: {
     height: 50,
-    backgroundColor: '#007eff',
+    backgroundColor: '#4054dc',
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
@@ -140,7 +136,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   linkText: {
-    color: '#007eff',
+    color: '#4054dc',
     fontSize: 16,
   },
   error: {

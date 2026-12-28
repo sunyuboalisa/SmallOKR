@@ -11,6 +11,8 @@ import alisa.smallokr.vo.TodoVo;
 public interface TodoMapper {
     boolean saveTodo(Todo todo);
 
+    boolean updateTodo(Todo todo);
+
     boolean deleteTodo(String id);
 
     Todo findTodoById(String id);

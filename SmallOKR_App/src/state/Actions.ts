@@ -11,9 +11,10 @@ export type TodoAction =
       type: 'Delete';
       id: string;
     }
-  | { type: 'Load'; newTodos: ITodo[] }
+  | { type: 'Load'; newTodos: ITodo[]; date?: string }
   | { type: 'Reload'; reload: boolean };
 export type TargetAction =
+  | { type: 'Upsert'; target: ITarget }
   | { type: 'Add'; newTarget: ITarget; group: string }
   | { type: 'Update'; newTarget: ITarget; group: string }
   | { type: 'Delete'; targetId: string }
@@ -25,7 +26,7 @@ export type TargetAction =
   | { type: 'Reload'; reload: boolean };
 export type UserAction =
   | { type: 'Login'; user: User }
-  | { type: 'Logout' }
+  | { type: 'Logout'; reason?: string }
   | { type: 'Loading' }
   | { type: 'Loaded'; user: User }
   | { type: 'UpdateNamespaceUrl'; namespaceUrl: string }

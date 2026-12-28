@@ -1,48 +1,29 @@
-import React, { useContext } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { ThemeContext } from '../state/ThemeContext';
+import { useTheme } from '../state/ThemeContext';
 
-interface AvatarProps {
-  username: string | undefined;
-}
-
-const Avatar: React.FC<AvatarProps> = ({ username }) => {
-  const initials = username == null ? 'D' : username.slice(0, 1).toUpperCase(); // 获取首字母
-  const theme = useContext(ThemeContext)?.theme;
-  const backgroundColor = theme?.colors.background;
+export default function Avatar({ username }: { username?: string }) {
+  const { theme } = useTheme();
+  const initial = Array.from(username?.trim() || '?')[0].toUpperCase();
   return (
     <View
-      style={{
-        ...styles.avatar,
-        backgroundColor: backgroundColor,
-        borderColor: theme?.colors.text,
-      }}
+      style={[
+        styles.avatar,
+        { backgroundColor: theme.dark ? '#35458d' : '#4054dc' },
+      ]}
     >
-      <Text
-        style={{
-          ...styles.text,
-          color: theme?.colors.text,
-        }}
-      >
-        {initials}
-      </Text>
+      <Text style={styles.initial}>{initial}</Text>
     </View>
   );
-};
-
+}
 const styles = StyleSheet.create({
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 80,
-    justifyContent: 'center',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     alignItems: 'center',
-    borderWidth: 2,
+    justifyContent: 'center',
+    marginBottom: 4,
   },
-  text: {
-    fontSize: 28,
-    fontWeight: 'bold',
-  },
+  initial: { fontSize: 32, fontWeight: '600', color: '#fff' },
 });
-
-export default Avatar;

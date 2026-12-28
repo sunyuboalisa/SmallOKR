@@ -24,6 +24,8 @@ export type nodeData = { id: string; name: string };
 interface GalaxyGraphProps {
   data: nodeData[];
   active?: boolean;
+  selectedTarget?: string;
+  onSelectTarget?: (id: string) => void;
   onNodeDoublePress?: (nodeId: string, nodeTitle: string) => void;
 }
 interface GraphNode extends nodeData {
@@ -260,8 +262,16 @@ const FloatingNode = memo(
               >
                 <Stop offset="0%" stopColor={colors.card} stopOpacity={1} />
                 <Stop offset="40%" stopColor={colors.card} stopOpacity={0.9} />
-                <Stop offset="80%" stopColor={colors.text} stopOpacity={0.6} />
-                <Stop offset="100%" stopColor={colors.card} stopOpacity={0.8} />
+                <Stop
+                  offset="80%"
+                  stopColor={colors.primary}
+                  stopOpacity={0.9}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={colors.primary}
+                  stopOpacity={1}
+                />
               </RadialGradient>
             </Defs>
             {(selected || dragging) && (
@@ -287,7 +297,7 @@ const FloatingNode = memo(
           <Text
             pointerEvents="none"
             numberOfLines={1}
-            style={[styles.label, { color: colors.text }]}
+            style={[styles.label, { color: colors.text, maxWidth: 180 }]}
           >
             {node.name}
           </Text>
@@ -300,6 +310,8 @@ const FloatingNode = memo(
 const GalaxyGraph = ({
   data,
   active = true,
+  selectedTarget,
+  onSelectTarget,
   onNodeDoublePress,
 }: GalaxyGraphProps) => {
   const window = useWindowDimensions();
@@ -340,16 +352,20 @@ const GalaxyGraph = ({
     return data.map((item, index) => {
       // Spread targets around the center instead of starting overlapping.
       const angle = -Math.PI / 2 + (index * Math.PI * 2) / data.length;
-      const distance = radius * (0.85 + random() * 0.15);
+      const distance =
+        data.length === 1 ? 0 : radius * (0.85 + random() * 0.15);
       return {
         ...item,
         x: clamp(
-          size.width / 2 + distance * Math.cos(angle) - RADIUS,
+          size.width / 2 +
+            Math.min(distance, Math.max(0, size.width / 2 - 96)) *
+              Math.cos(angle) -
+            RADIUS,
           size.width - RADIUS * 2,
         ),
         y: clamp(
-          size.height / 2 + distance * Math.sin(angle) - RADIUS,
-          size.height - RADIUS * 2,
+          size.height / 2 - 14 + distance * Math.sin(angle) - RADIUS,
+          size.height - RADIUS * 2 - 38,
         ),
         driftX: (random() - 0.5) * 12,
         driftY: (random() - 0.5) * 12,
@@ -388,8 +404,8 @@ const GalaxyGraph = ({
           height={size.height}
           colors={colors}
           active={animationActive}
-          selected={selectedId === node.id}
-          onSelect={selectNode}
+          selected={(selectedTarget ?? selectedId) === node.id}
+          onSelect={onSelectTarget ?? selectNode}
           onOpen={onNodeDoublePress}
         />
       ))}
@@ -408,9 +424,11 @@ const styles = StyleSheet.create({
   planetImage: { position: 'absolute', left: -8, top: -8 },
   label: {
     position: 'absolute',
-    width: 200,
-    left: -80,
-    fontSize: 20,
+    width: 180,
+    left: RADIUS - 90,
+    top: RADIUS * 2 + 12,
+    fontWeight: '600',
+    fontSize: 15,
     textAlign: 'center',
   },
 });
